@@ -19,7 +19,6 @@
     "Austral\\FormBundle\\Field\\WysiwygField",
     "Austral\\FormBundle\\Layout\\Fieldset",
     "Austral\\FormBundle\\Mapper\\FormMapper",
-    "Austral\\ListBundle\\Action\\Action",
     "Austral\\ListBundle\\Column\\ChoicesColumn",
     "Austral\\ListBundle\\Column\\DateColumn",
     "Austral\\ListBundle\\Column\\SwitchColumn",

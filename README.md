@@ -221,6 +221,7 @@ With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), th
   - `preview` (GET): the email alone, in the iframe of its page;
   - `send-email` (POST with the CSRF token of the admin): sends the email again, with the template as it is now, its variables and its entity, but not its files; not for an anonymized email nor for an email with secret variables;
   - delete an email, delete all; no creation and no form;
+- the actions have their picto in the rows of the list and in the headband of the form of a template (`extendActions` in the long form of admin-bundle, in `src/Bridge/Admin/austral_admin.yaml`); the preview of a template opens in a new tab;
 - the checks of the configuration page: asynchronous sending, state of the worker, creation of the templates, history, anonymization, default sender.
 
 The preview is served alone, with a Content Security Policy `sandbox` without script, framed by the admin only and never cached.

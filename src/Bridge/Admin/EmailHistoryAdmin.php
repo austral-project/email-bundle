@@ -19,13 +19,13 @@ use Austral\AdminBundle\Event\PageAdminEvent;
 use Austral\AdminBundle\Event\QueryAdminEvent;
 use Austral\AdminBundle\Page\FormPage;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
+use Austral\Contracts\Action\Action;
 use Austral\EmailBundle\Entity\Interfaces\EmailHistoryInterface;
 use Austral\EmailBundle\Model\EmailContent;
 use Austral\EmailBundle\Model\EmailVars;
 use Austral\EmailBundle\Services\EmailDelivery;
 use Austral\EmailBundle\Services\EmailRenderer;
 use Austral\EmailBundle\Services\EmailSender;
-use Austral\ListBundle\Action\Action;
 use Austral\ListBundle\Column\ChoicesColumn;
 use Austral\ListBundle\Column\DateColumn;
 use Austral\ListBundle\Column\ValueColumn;
@@ -111,14 +111,12 @@ final class EmailHistoryAdmin extends Admin
       ]))
       ->add(new DateColumn('created', ['label' => 'fields.created.entitled', 'date_format' => 'd/m/Y H:i']));
 
-    $mapper->removeRowAction(self::ACTION_SHOW)->removeRowAction(self::ACTION_PREVIEW)->removeRowAction(self::ACTION_SEND);
+    // The action show (picto of the configuration) is the link of the row; the preview is shown in the page of an
+    // email only; the sending again is a POST confirmed, for the emails that can be sent again
+    $mapper->removeRowAction(self::ACTION_PREVIEW);
     if ($module->isGranted(self::ACTION_SHOW))
     {
       $mapper->setRowUrl(static fn (object $history): string => $urls->object($module, self::ACTION_SHOW, $history));
-      $mapper->addRowAction(new Action(self::ACTION_SHOW, [
-        'url' => static fn (object $history): string => $urls->object($module, self::ACTION_SHOW, $history),
-        'picto' => 'austral-picto/eye',
-      ]), -10);
     }
     if ($module->isGranted(self::ACTION_SEND))
     {

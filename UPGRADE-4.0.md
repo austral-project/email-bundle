@@ -424,6 +424,7 @@ The modules are added to admin-bundle by `prepend()` (`src/Bridge/Admin/austral_
 - The history has a page `show` instead of the form `edit`: `ROLE_EMAIL_HISTORY_EDIT` is no longer used. Its actions `create`, `edit`, `duplicate`, `toggle` and `sort` are disabled.
 - The test of a template and the sending again of an email are POST requests with the CSRF token of the admin: a GET on `send-email` of a template opens the page of the test, a GET on `send-email` of the history is refused (405).
 - The pictos use the names of design-bundle 4.0 (`austral-picto/mail`, `austral-picto/historic`...).
+- The extra actions are declared with the long form of `extendActions` of admin-bundle 4.0, with their picto (`preview`: `austral-picto/eye`, in a new tab; `send-email`: `austral-picto/send` for a template, `austral-picto/refresh` for the history; `show`: `austral-picto/eye`): they have it in the rows of the list and in the headband of the form of a template. The row actions of a template are in the order of the configuration: edit, preview, send-email, duplicate, delete.
 
 The templates of the admin are `@AustralEmail/admin/email-vars/email-vars.html.twig`, `email-preview/email-preview.html.twig`, `email-history/email-history.html.twig` and `email-send/email-send.html.twig`. The components of 3.1 (`Resources/views/Admin/Components/*.html.twig`) are removed.
 

@@ -277,12 +277,19 @@ final class ContainerTest extends TestCase
     self::assertSame('template', $template['route']);
     self::assertSame(EmailTemplateAdmin::class, $template['class']);
     self::assertSame('austral.entity_manager.email_template', $template['entity_manager']);
-    self::assertSame(['preview' => 'preview', 'send-email' => 'sendEmail'], $template['extendActions']);
+    self::assertSame([
+      'preview' => ['method' => 'preview', 'picto' => 'austral-picto/eye', 'is_internal' => false, 'target' => '_blank'],
+      'send-email' => ['method' => 'sendEmail', 'picto' => 'austral-picto/send'],
+    ], $template['extendActions'], 'The long form: the picto of the buttons; the preview opens the email alone in a new tab.');
     $history = $email['children']['history'];
     self::assertSame('history', $history['route']);
     self::assertSame(EmailHistoryAdmin::class, $history['class']);
     self::assertSame('austral.entity_manager.email_history', $history['entity_manager']);
-    self::assertSame(['show' => 'show', 'preview' => 'preview', 'send-email' => 'sendEmail'], $history['extendActions']);
+    self::assertSame([
+      'show' => ['method' => 'show', 'picto' => 'austral-picto/eye'],
+      'preview' => ['method' => 'preview', 'picto' => 'austral-picto/eye', 'is_internal' => false, 'target' => '_blank'],
+      'send-email' => ['method' => 'sendEmail', 'picto' => 'austral-picto/refresh'],
+    ], $history['extendActions']);
     self::assertSame(['create', 'edit', 'duplicate', 'toggle', 'sort'], $history['disabledActions'], 'The history is written by EmailSender only.');
   }
 

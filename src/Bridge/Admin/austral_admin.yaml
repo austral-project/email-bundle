@@ -11,6 +11,8 @@
 # The routes and the roles of the 3.1 are kept: ROLE_EMAIL, ROLE_EMAIL_TEMPLATE, ROLE_EMAIL_TEMPLATE_EDIT...
 # Roles of the actions: ROLE_EMAIL_TEMPLATE_PREVIEW, ROLE_EMAIL_TEMPLATE_SEND_EMAIL (page of the test and sending),
 # ROLE_EMAIL_HISTORY_SHOW, ROLE_EMAIL_HISTORY_PREVIEW, ROLE_EMAIL_HISTORY_SEND_EMAIL (sending again).
+# The extra actions give the picto of their buttons (rows of the list, page of the form); the preview opens the
+# email alone in a new tab.
 austral_admin:
   modules:
     email:
@@ -31,8 +33,14 @@ austral_admin:
           entity_manager:         austral.entity_manager.email_template
           translate:              male_v
           extendActions:
-            preview:              preview
-            send-email:           sendEmail
+            preview:
+              method:             preview
+              picto:              austral-picto/eye
+              is_internal:        false
+              target:             _blank
+            send-email:
+              method:             sendEmail
+              picto:              austral-picto/send
         history:
           name:                   History
           picto:                  austral-picto/historic
@@ -43,7 +51,15 @@ austral_admin:
           translate:              female_c
           truncate:               true
           extendActions:
-            show:                 show
-            preview:              preview
-            send-email:           sendEmail
+            show:
+              method:             show
+              picto:              austral-picto/eye
+            preview:
+              method:             preview
+              picto:              austral-picto/eye
+              is_internal:        false
+              target:             _blank
+            send-email:
+              method:             sendEmail
+              picto:              austral-picto/refresh
           disabledActions:        [ create, edit, duplicate, toggle, sort ]

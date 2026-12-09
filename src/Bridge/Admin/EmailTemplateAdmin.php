@@ -36,7 +36,6 @@ use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Field\WysiwygField;
 use Austral\FormBundle\Layout\Fieldset;
 use Austral\FormBundle\Mapper\FormMapper;
-use Austral\ListBundle\Action\Action;
 use Austral\ListBundle\Column\DateColumn;
 use Austral\ListBundle\Column\SwitchColumn;
 use Austral\ListBundle\Column\ValueColumn;
@@ -131,8 +130,6 @@ final class EmailTemplateAdmin extends Admin
    */
   public function configureListMapper(ListAdminEvent $event): void
   {
-    $module = $event->getModule();
-    $urls = $this->urls;
     $mapper = $event->getMapper();
     $mapper
       ->add(new ValueColumn('name'))
@@ -143,25 +140,6 @@ final class EmailTemplateAdmin extends Admin
         'getter' => static fn (EmailTemplateInterface $template): string => implode(', ', self::translate($template)?->getEmailsTo() ?? []),
       ]))
       ->add(new DateColumn('updated', ['date_format' => 'd/m/Y']));
-
-    // The extra actions with their picto; the preview opens the email alone, in a new tab
-    $mapper->removeRowAction(self::ACTION_PREVIEW)->removeRowAction(self::ACTION_SEND);
-    if ($module->isGranted(self::ACTION_SEND))
-    {
-      $mapper->addRowAction(new Action(self::ACTION_SEND, [
-        'url' => static fn (object $template): string => $urls->object($module, self::ACTION_SEND, $template),
-        'picto' => 'austral-picto/send',
-      ]), 5);
-    }
-    if ($module->isGranted(self::ACTION_PREVIEW))
-    {
-      $mapper->addRowAction(new Action(self::ACTION_PREVIEW, [
-        'url' => static fn (object $template): string => $urls->object($module, self::ACTION_PREVIEW, $template),
-        'picto' => 'austral-picto/eye',
-        'is_internal' => false,
-        'target' => '_blank',
-      ]), 6);
-    }
   }
 
   /**
