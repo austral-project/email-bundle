@@ -1,0 +1,71 @@
+services:
+
+##### Entity managers (public aliases: stable ids for the projects and the option entity_manager of the modules of the admin)
+  Austral\EmailBundle\EntityManager\EmailTemplateEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.email_template.class%'
+      $requestStack:          '@request_stack'
+      $defaultLanguage:       '%kernel.default_locale%'
+  austral.entity_manager.email_template:
+    alias:                    Austral\EmailBundle\EntityManager\EmailTemplateEntityManager
+    public:                   true
+
+  Austral\EmailBundle\EntityManager\EmailHistoryEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.email_history.class%'
+  austral.entity_manager.email_history:
+    alias:                    Austral\EmailBundle\EntityManager\EmailHistoryEntityManager
+    public:                   true
+
+##### Rendering of the emails: texts of the templates, variables, EmailRenderedEvent
+  Austral\EmailBundle\Services\EmailRenderer:
+    arguments:
+      $twig:                  '@twig'
+      $dispatcher:            '@event_dispatcher'
+      $defaultVars:           '%austral_email.defaults.vars%'
+      $templatePaths:         '%austral_email.template_paths%'
+
+##### Sending now with the mailer, log in the history (EmailSender, handler of the worker)
+  Austral\EmailBundle\Services\EmailDelivery:
+    arguments:
+      $mailer:                '@mailer'
+      $renderer:              '@Austral\EmailBundle\Services\EmailRenderer'
+      $histories:             '@Austral\EmailBundle\EntityManager\EmailHistoryEntityManager'
+      $entityManager:         '@doctrine.orm.entity_manager'
+      $anonymize:             '%austral_email.history.anonymize%'
+      $logger:                '@?logger'
+
+##### API of the bundle: EmailSender::send(TemplateEmail), public alias austral.email.sender
+  Austral\EmailBundle\Services\EmailSender:
+    arguments:
+      $templates:             '@Austral\EmailBundle\EntityManager\EmailTemplateEntityManager'
+      $histories:             '@Austral\EmailBundle\EntityManager\EmailHistoryEntityManager'
+      $delivery:              '@Austral\EmailBundle\Services\EmailDelivery'
+      $renderer:              '@Austral\EmailBundle\Services\EmailRenderer'
+      $statusChecker:         '@Austral\ToolsBundle\Services\ServicesStatusChecker'
+      $requestStack:          '@request_stack'
+      $defaultLanguage:       '%kernel.default_locale%'
+      $async:                 '%austral_email.async%'
+      $createNotExist:        '%austral_email.create_not_exist%'
+      $historyEnabled:        '%austral_email.history.enabled%'
+      $historyAnonymize:      '%austral_email.history.anonymize%'
+      $defaults:              '%austral_email.defaults%'
+      $bus:                   '@?messenger.default_bus'
+      $logger:                '@?logger'
+  austral.email.sender:
+    alias:                    Austral\EmailBundle\Services\EmailSender
+    public:                   true
+
+##### Emails of the worker (symfony/messenger); the application routes EmailSenderMessage (recipe: "async")
+  Austral\EmailBundle\Message\EmailSenderMessageHandler:
+    arguments:
+      $templates:             '@Austral\EmailBundle\EntityManager\EmailTemplateEntityManager'
+      $histories:             '@Austral\EmailBundle\EntityManager\EmailHistoryEntityManager'
+      $delivery:              '@Austral\EmailBundle\Services\EmailDelivery'
+      $logger:                '@?logger'
+    tags:
+      - { name: messenger.message_handler, handles: Austral\EmailBundle\Message\EmailSenderMessage }

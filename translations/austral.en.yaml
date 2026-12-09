@@ -1,0 +1,129 @@
+# Translations of email-bundle in the admin (domain austral).
+pages:
+  names:
+    email:
+      singular:                                 Email
+      plural:                                   Emails
+    emailTemplate:
+      singular:                                 Email
+      plural:                                   Emails
+    emailHistory:
+      singular:                                 History
+      plural:                                   Histories
+
+fields:
+  keyname:
+    entitled:                                   Key
+  isEnabled:
+    entitled:                                   Enabled
+  type:
+    entitled:                                   Type of content
+  entitledEmail:
+    entitled:                                   Subject of the email
+  contentEmail:
+    entitled:                                   Content of the email
+  templatePath:
+    entitled:                                   Twig template
+  emailFrom:
+    entitled:                                   Sender
+  emailsTo:
+    entitled:                                   Recipients
+  emailsToCc:
+    entitled:                                   Copies
+  emailsToCci:
+    entitled:                                   Blind copies
+  emailReplyTo:
+    entitled:                                   Reply to
+  vars:
+    entitled:                                   Available variables
+  varsGeneric:
+    entitled:                                   Variables of every email
+  emailTemplateKeyname:
+    entitled:                                   Template
+  status:
+    entitled:                                   Status
+  created:
+    entitled:                                   Date
+  updated:
+    entitled:                                   Updated
+  anonymize:
+    entitled:                                   Anonymization
+
+fieldset:
+  emails:                                       Addresses
+  content:                                      Content
+  logs:                                         Log
+
+button:
+  new:
+    emailAddress:                               Add an address
+
+choices:
+  email:
+    type:
+      wysiwyg:                                  Written in the back office
+      template:                                 Twig template
+
+actions:
+  preview:                                      Preview
+  send-email:                                   Send
+  show:                                         Show
+
+confirm:
+  send-email:                                   Send this email again?
+
+email:
+  status:
+    create:                                     Created
+    send:                                       Sent
+    error:                                      Error
+    disabled:                                   Not sent (template disabled)
+  flash:
+    sent:                                       The email is sent.
+    not_sent:                                   The email is not sent, see the history.
+  vars:
+    none:                                       No variable.
+  send:
+    title:                                      Test of the email
+    parameters:                                 Variables of the email
+    default_vars:                               Variables given to every email
+  actions:
+    send_test:                                  Send the test
+    open_preview:                               Open the preview
+  preview:
+    title:                                      Preview
+    error:                                      The email cannot be rendered, check its Twig template.
+  template_path:
+    helper:                                     'Twig template of the project, ending with ".html.twig", in a folder allowed by "austral_email.template_paths".'
+  history:
+    anonymized:                                 The addresses are masked
+    no_logs:                                    No step recorded.
+    resend_anonymized:                          'The history is anonymized, its variables are not kept: the email cannot be sent again.'
+    resend_secret:                              'The email had secret variables, never kept: it cannot be sent again.'
+    resend_template:                            'The template of the email is unknown: it cannot be sent again.'
+  configuration:
+    async:
+      entitled:                                 Asynchronous sending
+      description:                              'The emails are sent by the worker of Messenger when it runs ("austral_email.async").'
+    worker:
+      entitled:                                 Worker of Messenger
+      description:                              'Without a worker "messenger:consume" (seen by "austral:tools:status-checker"), the emails are sent at once.'
+      no_messenger:                             'symfony/messenger is not installed: the emails are sent at once.'
+    create_not_exist:
+      entitled:                                 Creation of the unknown templates
+      description:                              'A template unknown when an email is sent is created ("austral_email.create_not_exist").'
+    history:
+      entitled:                                 History of the emails
+      description:                              'Every email sent is kept in the history ("austral_email.history.enabled").'
+    anonymize:
+      entitled:                                 Anonymization of the history
+      description:                              'The history keeps no variables nor rendered content, masks the addresses (errors included) and cannot send an email again ("austral_email.history.anonymize").'
+    from:
+      entitled:                                 Default sender
+      description:                              'Sender of the templates created when an email is sent ("austral_email.defaults.from").'
+
+configuration:
+  descriptions:
+    email:                                      The templates of the emails and their sending.
+  categories:
+    email:                                      Emails

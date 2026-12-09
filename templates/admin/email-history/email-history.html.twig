@@ -1,0 +1,95 @@
+{#
+ # This file is part of the Austral Email Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Page of an email of the history (action "show" of the module email/history). Variables: module, object, history,
+ # content (EmailContent: the texts rendered with the variables, the addresses masked when the email is anonymized),
+ # logs (the steps, the last first: date, status, message), preview_url and send_url (null without the right or
+ # when the email cannot be sent again), resend_blocked (translation key of the reason why the email cannot be sent
+ # again: anonymized, secret variables; null), list_url.
+ #
+ # As the page of an error of log-bundle: the headband holds the title, the link back to the list and the button
+ # "send again" (a POST form with the CSRF token of the admin); the main column holds the log and the preview; the
+ # addresses are in a column on the right of the page (.austral-admin-aside), after the main block of the layout.
+ # Override it in templates/bundles/AustralEmailBundle/admin/email-history/email-history.html.twig.
+ #}
+{%- extends '@AustralAdmin/layout.html.twig' -%}
+{%- trans_default_domain 'austral' -%}
+{%- set heading = content.subject ?: history.emailTemplateKeyname -%}
+{%- set date_format = 'Y-m-d H:i:s' -%}
+
+{%- block title -%}{{ heading }} - {{ parent() }}{%- endblock -%}
+
+{%- block body -%}
+  {{- parent() -}}
+  {#- The details of the email: the column on the right -#}
+  <aside class="austral-admin-aside austral-email-history-aside">
+    <dl class="austral-admin-details">
+      <dt>{{ 'fields.status.entitled'|trans }}</dt><dd>{{ ('email.status.' ~ history.status)|trans }}</dd>
+      <dt>{{ 'fields.emailTemplateKeyname.entitled'|trans }}</dt><dd><code class="austral-admin-code">{{ history.emailTemplateKeyname }}</code></dd>
+      <dt>{{ 'fields.created.entitled'|trans }}</dt><dd>{{ history.created|date(date_format) }}</dd>
+      <dt>{{ 'fields.emailFrom.entitled'|trans }}</dt><dd>{{ content.from }}</dd>
+      <dt>{{ 'fields.emailsTo.entitled'|trans }}</dt><dd>{{ content.to|join(', ') }}</dd>
+      {%- if content.cc is not empty -%}
+        <dt>{{ 'fields.emailsToCc.entitled'|trans }}</dt><dd>{{ content.cc|join(', ') }}</dd>
+      {%- endif -%}
+      {%- if content.bcc is not empty -%}
+        <dt>{{ 'fields.emailsToCci.entitled'|trans }}</dt><dd>{{ content.bcc|join(', ') }}</dd>
+      {%- endif -%}
+      {%- if content.replyTo -%}
+        <dt>{{ 'fields.emailReplyTo.entitled'|trans }}</dt><dd>{{ content.replyTo }}</dd>
+      {%- endif -%}
+      {%- if history.anonymize -%}
+        <dt>{{ 'fields.anonymize.entitled'|trans }}</dt><dd>{{ 'email.history.anonymized'|trans }}</dd>
+      {%- endif -%}
+    </dl>
+  </aside>
+{%- endblock -%}
+
+{%- block content -%}
+  <article class="austral-email-history">
+    {#- In the blocks of a component, trans_default_domain does not apply: the domain is given -#}
+    <twig:Austral:Headband title="{{ heading }}" subTitle="{{ ('email.status.' ~ history.status)|trans({}, 'austral') ~ ' · ' ~ history.created|date(date_format) }}">
+      <twig:block name="actions">
+        <twig:Austral:Button href="{{ list_url }}" entitled="{{ 'actions.back'|trans({}, 'austral') }}" theme="ghost" size="sm">
+          <twig:block name="picto"><twig:Austral:Picto name="austral-picto/arrow-left"/></twig:block>
+        </twig:Austral:Button>
+        {#- Sending again: a POST form (CSRF token), given by the Admin only when granted -#}
+        {%- if send_url -%}
+          <form method="post" action="{{ send_url }}" class="austral-admin-inline" data-confirm="{{ 'confirm.send-email'|trans({}, 'austral') }}" data-confirm-yes="{{ 'confirm.yes'|trans({}, 'austral') }}" data-confirm-no="{{ 'confirm.no'|trans({}, 'austral') }}">
+            <input type="hidden" name="_token" value="{{ austral_admin_csrf_token() }}">
+            <twig:Austral:Button htmlTag="button" type="submit" entitled="{{ 'actions.send-email'|trans({}, 'austral') }}" theme="outline" size="sm">
+              <twig:block name="picto"><twig:Austral:Picto name="austral-picto/refresh"/></twig:block>
+            </twig:Austral:Button>
+          </form>
+        {%- elseif resend_blocked -%}
+          {#- Sending again is not possible: the button disabled, the reason given -#}
+          <twig:Austral:Button htmlTag="button" type="button" entitled="{{ 'actions.send-email'|trans({}, 'austral') }}" title="{{ resend_blocked|trans({}, 'austral') }}" theme="outline" size="sm" :disabled="true" aria-describedby="austral-email-history-resend-blocked">
+            <twig:block name="picto"><twig:Austral:Picto name="austral-picto/refresh"/></twig:block>
+          </twig:Austral:Button>
+          <span id="austral-email-history-resend-blocked">{{ resend_blocked|trans({}, 'austral') }}</span>
+        {%- endif -%}
+      </twig:block>
+    </twig:Austral:Headband>
+
+    <div class="section-theme-secondary">
+      {#- The steps of the email, the last first -#}
+      <section class="austral-admin-card austral-email-history-logs" aria-labelledby="austral-email-history-logs">
+        <header class="austral-admin-card-header">
+          <h2 class="austral-admin-card-title" id="austral-email-history-logs">{{ 'fieldset.logs'|trans }}</h2>
+        </header>
+        <dl class="austral-admin-details">
+          {%- for log in logs -%}
+            <dt>{{ log.date|date(date_format) }} · {{ ('email.status.' ~ log.status)|trans }}</dt>
+            <dd>{% if log.message %}<pre class="austral-admin-code" tabindex="0">{{ log.message }}</pre>{% endif %}</dd>
+          {%- else -%}
+            <dd>{{ 'email.history.no_logs'|trans }}</dd>
+          {%- endfor -%}
+        </dl>
+      </section>
+
+      {{- include('@AustralEmail/admin/email-preview/email-preview.html.twig', {preview_url: preview_url, preview_title: 'fields.contentEmail.entitled'|trans}) -}}
+    </div>
+  </article>
+{%- endblock -%}

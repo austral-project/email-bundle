@@ -1,0 +1,114 @@
+<?php
+
+/*
+ * This file is part of the Austral Email Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\EmailBundle\EntityManager;
+
+use Austral\EmailBundle\Entity\Interfaces\EmailTemplateInterface;
+use Austral\EmailBundle\Repository\EmailTemplateRepository;
+use Austral\EntityBundle\EntityManager\EntityManager;
+use Doctrine\ORM\EntityManagerInterface as DoctrineEntityManagerInterface;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
+
+/**
+ * Austral Email Template Entity Manager.
+ *
+ * A template created by this manager has a translation in the current language: the language of the manager, else
+ * the language of the current request, else the default language of the application.
+ *
+ * @author Matthieu Beurel <matthieu@austral.dev>
+ *
+ * @extends EntityManager<object>
+ */
+class EmailTemplateEntityManager extends EntityManager
+{
+  /**
+   * EmailTemplateEntityManager constructor
+   *
+   * @param DoctrineEntityManagerInterface $doctrineEntityManager
+   * @param EventDispatcherInterface       $eventDispatcher
+   * @param class-string|null              $class
+   * @param RequestStack|null              $requestStack
+   * @param string|null                    $defaultLanguage       kernel.default_locale
+   */
+  public function __construct(
+    DoctrineEntityManagerInterface $doctrineEntityManager,
+    EventDispatcherInterface $eventDispatcher,
+    ?string $class = null,
+    private readonly ?RequestStack $requestStack = null,
+    private readonly ?string $defaultLanguage = null,
+  ) {
+    parent::__construct($doctrineEntityManager, $eventDispatcher, $class);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getRepository(?string $entity = null): ?EmailTemplateRepository
+  {
+    return $this->repository instanceof EmailTemplateRepository ? $this->repository : null;
+  }
+
+  /**
+   * create
+   * A new template, with a translation in the current language: the language of the manager, else the language of
+   * the current request, else the default language.
+   *
+   * @param array<string, mixed> $values
+   *
+   * @return EmailTemplateInterface
+   *
+   * @throws \LogicException when the class of the manager is not a template
+   */
+  public function create(array $values = []): EmailTemplateInterface
+  {
+    return $this->createByLanguage($this->currentLanguage ?? $this->requestStack?->getCurrentRequest()?->getLocale() ?? $this->defaultLanguage, $values);
+  }
+
+  /**
+   * createByLanguage
+   * A new template, with a translation in a language.
+   *
+   * @param string|null          $language
+   * @param array<string, mixed> $values
+   *
+   * @return EmailTemplateInterface
+   *
+   * @throws \LogicException when the class of the manager is not a template
+   */
+  public function createByLanguage(?string $language, array $values = []): EmailTemplateInterface
+  {
+    $template = parent::create($values);
+    if (!$template instanceof EmailTemplateInterface)
+    {
+      throw new \LogicException(\sprintf('The class "%s" does not implement "%s".', $template::class, EmailTemplateInterface::class));
+    }
+    $template->setCurrentLanguage($language);
+    $template->createNewTranslateByLanguage();
+
+    return $template;
+  }
+
+  /**
+   * retrieveByKeyname
+   *
+   * @param string        $keyname
+   * @param \Closure|null $closure called with the query builder (bound to the repository)
+   *
+   * @return EmailTemplateInterface|null
+   */
+  public function retrieveByKeyname(string $keyname, ?\Closure $closure = null): ?EmailTemplateInterface
+  {
+    return $this->getRepository()?->retrieveByKeyname($keyname, $closure);
+  }
+}

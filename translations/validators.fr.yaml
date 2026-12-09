@@ -1,0 +1,8 @@
+# Messages des contraintes d'email-bundle (domaine validators).
+email:
+  template_path:
+    empty:                                      Un modèle de type « Template Twig » a besoin du chemin de son template Twig.
+    length:                                     Le chemin du template Twig a au plus 255 caractères.
+    extension:                                  Le template Twig se termine par « .html.twig ».
+    prefix:                                     'Le template Twig est dans un des dossiers autorisés : {{ prefixes }}.'
+    not_found:                                  Le template Twig n'existe pas.

@@ -1,0 +1,49 @@
+# Modules of email-bundle in admin-bundle, added before the configuration of the application
+# (AustralEmailExtension::prepend(), only when admin-bundle is enabled). The application changes or disables them in
+# config/packages/austral_admin.yaml:
+#
+#   austral_admin:
+#     modules:
+#       email:
+#         children:
+#           history: { enabled: false }
+#
+# The routes and the roles of the 3.1 are kept: ROLE_EMAIL, ROLE_EMAIL_TEMPLATE, ROLE_EMAIL_TEMPLATE_EDIT...
+# Roles of the actions: ROLE_EMAIL_TEMPLATE_PREVIEW, ROLE_EMAIL_TEMPLATE_SEND_EMAIL (page of the test and sending),
+# ROLE_EMAIL_HISTORY_SHOW, ROLE_EMAIL_HISTORY_PREVIEW, ROLE_EMAIL_HISTORY_SEND_EMAIL (sending again).
+austral_admin:
+  modules:
+    email:
+      name:                       Email
+      picto:                      austral-picto/mail
+      pictoTile:                  email
+      route:                      email
+      translate:                  male_v
+      navigation:
+        position:                 700
+      children:
+        template:
+          name:                   Email
+          picto:                  austral-picto/mail
+          pictoTile:              email
+          route:                  template
+          class:                  Austral\EmailBundle\Bridge\Admin\EmailTemplateAdmin
+          entity_manager:         austral.entity_manager.email_template
+          translate:              male_v
+          extendActions:
+            preview:              preview
+            send-email:           sendEmail
+        history:
+          name:                   History
+          picto:                  austral-picto/historic
+          pictoTile:              stats
+          route:                  history
+          class:                  Austral\EmailBundle\Bridge\Admin\EmailHistoryAdmin
+          entity_manager:         austral.entity_manager.email_history
+          translate:              female_c
+          truncate:               true
+          extendActions:
+            show:                 show
+            preview:              preview
+            send-email:           sendEmail
+          disabledActions:        [ create, edit, duplicate, toggle, sort ]

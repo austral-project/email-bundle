@@ -1,0 +1,32 @@
+# Services of the bridge with admin-bundle, loaded only when AustralAdminBundle is enabled (AustralEmailExtension).
+services:
+
+  Austral\EmailBundle\Bridge\Admin\EmailTemplateAdmin:
+    arguments:
+      $sender:                '@Austral\EmailBundle\Services\EmailSender'
+      $renderer:              '@Austral\EmailBundle\Services\EmailRenderer'
+      $urls:                  '@austral.admin.url_generator'
+      $dispatcher:            '@event_dispatcher'
+      $translator:            '@translator'
+    tags:
+      - { name: austral.admin }
+
+  Austral\EmailBundle\Bridge\Admin\EmailHistoryAdmin:
+    arguments:
+      $sender:                '@Austral\EmailBundle\Services\EmailSender'
+      $renderer:              '@Austral\EmailBundle\Services\EmailRenderer'
+      $delivery:              '@Austral\EmailBundle\Services\EmailDelivery'
+      $urls:                  '@austral.admin.url_generator'
+    tags:
+      - { name: austral.admin }
+
+  Austral\EmailBundle\Bridge\Admin\Listener\ConfigurationCheckListener:
+    arguments:
+      $sender:                '@Austral\EmailBundle\Services\EmailSender'
+      $async:                 '%austral_email.async%'
+      $createNotExist:        '%austral_email.create_not_exist%'
+      $historyEnabled:        '%austral_email.history.enabled%'
+      $historyAnonymize:      '%austral_email.history.anonymize%'
+      $defaults:              '%austral_email.defaults%'
+    tags:
+      - { name: kernel.event_listener, event: 'austral.admin.configuration_check' }

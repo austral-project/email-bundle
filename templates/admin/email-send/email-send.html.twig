@@ -1,0 +1,86 @@
+{#
+ # This file is part of the Austral Email Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Test of a template (action "send-email" of the module email/template). Variables: module, object, template, vars
+ # (names of the variables of the template, the default ones left out), default_vars (austral_email.defaults.vars),
+ # send_url, preview_url (null without the right), edit_url (null without the right), list_url.
+ #
+ # As the page of an entity: the headband holds the title and the links back; the form of the test (POST, CSRF token
+ # of the admin) has a field by variable, "vars[name]", and a field by default variable filled with its value (as the
+ # "parametersAutoSendEmail" of 3.1); the preview of the template is below. The email is sent to the
+ # addresses of the template, with the variables given.
+ # Override it in templates/bundles/AustralEmailBundle/admin/email-send/email-send.html.twig.
+ #}
+{%- extends '@AustralAdmin/layout.html.twig' -%}
+{%- trans_default_domain 'austral' -%}
+{%- set heading = template.name ?? template.keyname -%}
+
+{%- block title -%}{{ 'email.send.title'|trans }} - {{ heading }} - {{ parent() }}{%- endblock -%}
+
+{%- block content -%}
+  <article class="austral-email-send">
+    {#- In the blocks of a component, trans_default_domain does not apply: the domain is given -#}
+    <twig:Austral:Headband title="{{ heading }}" subTitle="{{ 'email.send.title'|trans({}, 'austral') }}">
+      <twig:block name="actions">
+        <twig:Austral:Button href="{{ list_url }}" entitled="{{ 'actions.back'|trans({}, 'austral') }}" theme="ghost" size="sm">
+          <twig:block name="picto"><twig:Austral:Picto name="austral-picto/arrow-left"/></twig:block>
+        </twig:Austral:Button>
+        {%- if edit_url -%}
+          <twig:Austral:Button href="{{ edit_url }}" entitled="{{ 'actions.edit'|trans({}, 'austral') }}" theme="ghost" size="sm">
+            <twig:block name="picto"><twig:Austral:Picto name="austral-picto/edit"/></twig:block>
+          </twig:Austral:Button>
+        {%- endif -%}
+      </twig:block>
+    </twig:Austral:Headband>
+
+    <div class="section-theme-secondary">
+      <section class="austral-admin-card austral-email-send-form" aria-labelledby="austral-email-send-title">
+        <header class="austral-admin-card-header">
+          <h2 class="austral-admin-card-title" id="austral-email-send-title">{{ 'email.send.parameters'|trans }}</h2>
+        </header>
+        <form method="post" action="{{ send_url }}">
+          <input type="hidden" name="_token" value="{{ austral_admin_csrf_token() }}">
+          {%- for var_name in vars -%}
+            {%- set field_id = 'austral-email-var-' ~ loop.index -%}
+            <twig:Austral:Form:Row tag="div" name="vars[{{ var_name }}]" typeField="text">
+              <twig:block name="label_external">
+                <twig:Austral:Form:Label tag="label" for="{{ field_id }}" entitled="{{ ('%' ~ var_name ~ '%')|e }}"/>
+              </twig:block>
+              <twig:block name="field">
+                <twig:Austral:Form:Fields:Input type="text" id="{{ field_id }}" name="vars[{{ var_name }}]" value=""/>
+              </twig:block>
+            </twig:Austral:Form:Row>
+          {%- else -%}
+            <p>{{ 'email.vars.none'|trans }}</p>
+          {%- endfor -%}
+          {%- if default_vars is not empty -%}
+            <p>{{ 'email.send.default_vars'|trans }}</p>
+            {#- The default variables, filled with their value, changed for the test only -#}
+            {%- for var_name, value in default_vars -%}
+              {%- set field_id = 'austral-email-default-var-' ~ loop.index -%}
+              <twig:Austral:Form:Row tag="div" name="vars[{{ var_name }}]" typeField="text">
+                <twig:block name="label_external">
+                  <twig:Austral:Form:Label tag="label" for="{{ field_id }}" entitled="{{ ('%' ~ var_name ~ '%')|e }}"/>
+                </twig:block>
+                <twig:block name="field">
+                  <twig:Austral:Form:Fields:Input type="text" id="{{ field_id }}" name="vars[{{ var_name }}]" value="{{ value }}"/>
+                </twig:block>
+              </twig:Austral:Form:Row>
+            {%- endfor -%}
+          {%- endif -%}
+          <twig:Austral:Buttons theme="right">
+            <twig:block name="buttons">
+              <twig:Austral:Button htmlTag="button" type="submit" entitled="{{ 'email.actions.send_test'|trans({}, 'austral') }}" size="md">
+                <twig:block name="picto"><twig:Austral:Picto name="austral-picto/send"/></twig:block>
+              </twig:Austral:Button>
+            </twig:block>
+          </twig:Austral:Buttons>
+        </form>
+      </section>
+
+      {{- include('@AustralEmail/admin/email-preview/email-preview.html.twig', {preview_url: preview_url, preview_title: 'email.preview.title'|trans}) -}}
+    </div>
+  </article>
+{%- endblock -%}

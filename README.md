@@ -6,14 +6,16 @@
 [![Symfony](https://img.shields.io/badge/symfony-7.4-black)](https://symfony.com/releases/7.4)
 [![License](https://img.shields.io/github/license/austral-project/email-bundle)](LICENSE)
 
-Create template email and view send email log
+The templates of the emails of the site, written in the back office by language, sent with Symfony Mailer at once or by a Messenger worker, and the history of the emails sent.
 
 > This bundle is part of [Austral](https://github.com/austral-project), a modular back office and CMS for Symfony.
 
 ## Requirements
 
 - PHP 8.4 or higher
-- Symfony 7.4
+- Symfony 7.4, with symfony/mailer (a `MAILER_DSN`)
+- Doctrine ORM 3
+- Optional: symfony/messenger, to send the emails with a worker; [austral/admin-bundle](https://github.com/austral-project/admin-bundle), for the modules of the back office
 
 ## Installation
 
@@ -30,17 +32,219 @@ return [
 ];
 ```
 
+Create the three entities of the application from the skeletons `src/Skeleton/Entity/EmailTemplate.php`, `EmailTemplateTranslate.php` and `EmailHistory.php` (`App\Entity\Austral\EmailBundle\`, tables `austral_email_template`, `austral_email_template_translate` and `austral_email_history`), then update the database schema:
+
+```bash
+php bin/console doctrine:migrations:diff
+php bin/console doctrine:migrations:migrate
+```
+
 ## Configuration
+
+All the keys are optional:
 
 ```yaml
 # config/packages/austral_email.yaml
 austral_email:
-    # ...
+  async: true                  # sends with Messenger when a worker runs, at once otherwise
+  create_not_exist: true       # an unknown template is created (disabled) when an email is sent; needs defaults.from
+  history:
+    enabled: true              # every email is kept in the history (status, date, log)
+    anonymize: true            # no variables nor rendered content kept, addresses masked
+  defaults:                    # sender and recipients of a created template:
+    from: email_from           # an address, or the name of a variable of "vars" (written %email_from%)
+    to: email_to
+    to_cc: ~
+    to_cci: ~
+    vars:                      # variables given to every email
+      email_from: no-reply@example.com
+      email_to: contact@example.com
+  template_paths: [ 'email/' ] # prefixes allowed for the Twig template of a template (".html.twig")
+  entities:
+    template: App\Entity\Austral\EmailBundle\EmailTemplate
+    template_translate: App\Entity\Austral\EmailBundle\EmailTemplateTranslate
+    history: App\Entity\Austral\EmailBundle\EmailHistory
 ```
+
+There is no default address: without `defaults.from`, an unknown template is not created and its email is not sent (a warning is logged).
 
 ## Usage
 
-<!-- Minimal, concrete example. -->
+### Send an email
+
+A template is found by its key (normalized as the keys of the back office). Build one `TemplateEmail` by email and give it to `EmailSender` (inject `Austral\EmailBundle\Services\EmailSender`, or the public service `austral.email.sender`):
+
+```php
+use Austral\EmailBundle\Model\TemplateEmail;
+use Austral\EmailBundle\Services\EmailSender;
+
+public function __construct(private readonly EmailSender $emailSender) {}
+
+$sent = $this->emailSender->send(
+  TemplateEmail::create('contact')
+    ->language('fr')                       // optional: the language of the current request, else kernel.default_locale
+    ->object($contact)                     // optional: the entity of the email
+    ->vars(['name' => $name, 'message' => $message])
+    ->attach($pathOfTheFile, 'quote.pdf'), // optional, once by file
+);
+```
+
+`send()` returns `true` when the email is sent or queued, `false` otherwise: the template does not exist (and is not created), it is disabled, or the email cannot be sent. It never throws: the error is logged and written in the history.
+
+A disabled template is not sent: the history gets a line `disabled`. A template created by `create_not_exist` is created disabled, with the key as subject and the addresses of `defaults`: write it and enable it in the back office.
+
+### Templates and variables
+
+A template has, by language, a sender, recipients, copies, blind copies, a reply-to address, a subject and an HTML content. Its content is written in the back office (type `wysiwyg`) or is a Twig template of the project (type `template`). A variable is written `%name%` (letters, digits, `_`, `.` and `-`) in the subject, the addresses and the content; the variables of `defaults.vars` are given to every email. An unknown variable is removed (kept as `%name%` in a preview).
+
+The variables are replaced once. The values given to `vars()` are text: escaped in the HTML content. The values are turned into strings when they are given: scalars, `Stringable`, dates (`Y-m-d H:i`), lists joined with `, `; a nested array is flattened with dots (`['user' => ['name' => 'A']]` gives `%user.name%`).
+
+The Twig template of a template of type `template` ends with `.html.twig`, starts with one of `template_paths` and has no `..`. It receives `vars` (text variables, escaped by Twig) and `html_vars` (HTML variables). Its output is final: its `%name%` are not replaced.
+
+```twig
+{# templates/email/order.html.twig #}
+<p>Hello {{ vars.name }},</p>
+<p>Your order {{ vars['object.reference'] }}</p>
+{{ html_vars.lines|raw }}
+```
+
+The email has an HTML part only.
+
+> **Warning:** never put a variable that comes from a visitor in an attribute of URL (`href`, `src`) or in a `style` attribute of a template: escaping keeps it from closing the attribute, not from giving a `javascript:` URL, another site or CSS. Use these variables in the text only, and build the URLs in the code.
+
+### HTML variables
+
+HTML built by the code itself (a table of the lines of an order, a list of links) goes to `htmlVars()`: never escaped, replaced in the HTML content only (not in the subject nor in the addresses). Never give a value of a visitor here, and escape the values you put in this HTML.
+
+```php
+$this->emailSender->send(TemplateEmail::create('order')
+  ->vars(['name' => $customer->getName()])
+  ->htmlVars(['lines' => $this->twig->render('email/_order-lines.html.twig', ['order' => $order])]));
+```
+
+### Secret variables
+
+A password, a token or a link of reset goes to `secretVars()`: text variables as `vars()`, never kept. The history keeps only their names (shown `•••` in its preview), and the email is always sent at once, never queued in Messenger. Such an email cannot be sent again from the history.
+
+```php
+$this->emailSender->send(TemplateEmail::create('password-reset')
+  ->object($user)
+  ->secretVars(['reset_url' => $resetUrl]));
+```
+
+### Variables of an entity
+
+The entity given to `object()` brings variables `%object.*%` only when it implements `EmailVarsInterface`:
+
+```php
+use Austral\EmailBundle\Entity\Interfaces\EmailVarsInterface;
+
+class Contact extends Entity implements EmailVarsInterface
+{
+  public function getEmailVars(): array
+  {
+    return ['name' => $this->name, 'email' => $this->email]; // %object.name%, %object.email%
+  }
+}
+```
+
+The class and the id of the entity are kept by the history and the message of the worker: the entity is read again to send the email again.
+
+### Asynchronous sending
+
+An email is queued in Messenger (`Austral\EmailBundle\Message\EmailSenderMessage`) when:
+
+- it is asynchronous: argument `async` of `send()` (`true`, `false`, `null` = `austral_email.async`);
+- symfony/messenger is installed (the bus `messenger.default_bus`);
+- a worker `messenger:consume` runs, as seen by `php bin/console austral:tools:status-checker` (tools-bundle), which must run too;
+- it has no secret variable.
+
+Otherwise it is sent at once, and also when the message cannot be dispatched. Route the message to a transport of the project:
+
+```yaml
+# config/packages/messenger.yaml
+framework:
+  messenger:
+    transports:
+      async: '%env(MESSENGER_TRANSPORT_DSN)%'
+    routing:
+      'Austral\EmailBundle\Message\EmailSenderMessage': async
+```
+
+```bash
+php bin/console messenger:consume async
+php bin/console austral:tools:status-checker
+```
+
+Without routing, the message is handled at once by the bus, in the request. The worker reads the template again: a template deleted or disabled since the email was queued is not sent (a line `error` or `disabled` in the history). The files attached must be readable by the worker. If the project also routes `Symfony\Component\Mailer\Messenger\SendEmailMessage` to a transport, the mailer queues the email too: the status `send` of the history means that the email was given to the mailer.
+
+### History
+
+With `history.enabled`, each email is saved before it is sent or queued, with its template, its entity (class and id), its addresses, its subject, its content and its log: `create`, then `send`, `error` (with the message of the error) or `disabled`.
+
+With `history.anonymize` (the default), the history keeps neither the variables nor the rendered content: the texts of the template with their `%variables%` (no content for a Twig template). The addresses are masked in the back office (`j***@example.com`) and in the messages of errors, in the history and in the logger. An anonymized email cannot be sent again.
+
+### Events
+
+| Event | Class | When |
+|-------|-------|------|
+| `austral.email.history_created` | `EmailHistoryEvent::CREATED` | an email of the history is saved, before it is sent or queued (`getHistory()`) |
+| `austral.email.history_updated` | `EmailHistoryEvent::UPDATED` | a step is added to its log (`getHistory()`) |
+| `austral.email.rendered` | `EmailRenderedEvent::NAME` | the HTML of an email is rendered, for an email sent and for a preview: change it with `setHtml()` (`getKeyname()`, `getVars()`, `isPreview()`) |
+| `austral.email.preview_vars` | `EmailPreviewVarsEvent::NAME` | before the preview of a template in the back office: give example values with `addVars()` and `addHtmlVars()` (`getTemplate()`) |
+
+The links of the emails are not changed by the bundle: a listener of `austral.email.rendered` can make them absolute.
+
+```php
+use Austral\EmailBundle\Event\EmailPreviewVarsEvent;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+
+#[AsEventListener(EmailPreviewVarsEvent::NAME)]
+public function previewVars(EmailPreviewVarsEvent $event): void
+{
+  if ('contact' === $event->getTemplate()->getKeyname())
+  {
+    $event->addVars(['name' => 'Jane Doe', 'message' => 'Hello']);
+  }
+}
+```
+
+## Administration
+
+With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), the module **Email** (`email`) is added to the back office (`src/Bridge/Admin/`), nothing to configure:
+
+- **Email** (`email/template`): the templates, enabled or not, their form by language (addresses, subject, content written with the editor or path of a Twig template) with the variables found in their texts, and the actions:
+  - `preview` (GET): the email alone, in an iframe of the form or in a new tab, with the example values of `austral.email.preview_vars`;
+  - `send-email`: the page of the test (GET), a field by variable of the template, and the sending of the test (POST with the CSRF token of the admin), at once, even for a disabled template;
+- **History** (`email/history`): the emails sent, the last first (template, entity, status, date), and the actions:
+  - `show` (GET): the page of an email, its addresses, its subject, its log and its preview;
+  - `preview` (GET): the email alone, in the iframe of its page;
+  - `send-email` (POST with the CSRF token of the admin): sends the email again, with the template as it is now, its variables and its entity, but not its files; not for an anonymized email nor for an email with secret variables;
+  - delete an email, delete all; no creation and no form;
+- the checks of the configuration page: asynchronous sending, state of the worker, creation of the templates, history, anonymization, default sender.
+
+The preview is served alone, with a Content Security Policy `sandbox` without script, framed by the admin only and never cached.
+
+| Action | Role |
+|---|---|
+| module | `ROLE_EMAIL` |
+| templates: list, create, edit, delete… | `ROLE_EMAIL_TEMPLATE`, `ROLE_EMAIL_TEMPLATE_EDIT`… |
+| preview of a template | `ROLE_EMAIL_TEMPLATE_PREVIEW` |
+| page of the test and sending of a test | `ROLE_EMAIL_TEMPLATE_SEND_EMAIL` |
+| history: list, delete… | `ROLE_EMAIL_HISTORY`… |
+| page of an email | `ROLE_EMAIL_HISTORY_SHOW` |
+| preview of an email | `ROLE_EMAIL_HISTORY_PREVIEW` |
+| send an email again | `ROLE_EMAIL_HISTORY_SEND_EMAIL` |
+
+`php bin/console austral:admin:roles` creates these roles. The pages are the templates `@AustralEmail/admin/email-send/email-send.html.twig`, `email-history/email-history.html.twig`, `email-preview/email-preview.html.twig` and `email-vars/email-vars.html.twig`, to override in `templates/bundles/AustralEmailBundle/admin/`. The modules are changed or disabled in the configuration of admin-bundle:
+
+```yaml
+austral_admin:
+  modules:
+    email:
+      children:
+        history: { enabled: false }
+```
 
 ## Documentation
 

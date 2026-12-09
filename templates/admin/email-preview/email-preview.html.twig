@@ -1,0 +1,23 @@
+{#
+ # This file is part of the Austral Email Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # The preview of an email: its HTML is served by the action "preview" of the module (EmailPreviewResponse, a
+ # sandbox without script) and shown in an iframe sandboxed too, never injected in the page of the admin.
+ # Variables: preview_url (null: no preview), preview_title (translated, "Preview" by default). Included by the pages
+ # of the test and of the history, and by the form of a template (TemplateField "preview" of EmailTemplateAdmin).
+ #}
+{%- trans_default_domain 'austral' -%}
+{%- set preview_title = preview_title|default('email.preview.title'|trans) -%}
+{%- if preview_url -%}
+  <section class="austral-admin-card austral-email-preview" aria-label="{{ preview_title }}">
+    <header class="austral-admin-card-header">
+      <h2 class="austral-admin-card-title">{{ preview_title }}</h2>
+      <twig:Austral:Button href="{{ preview_url }}" entitled="{{ 'email.actions.open_preview'|trans({}, 'austral') }}" theme="ghost" size="sm" target="_blank" rel="noopener">
+        <twig:block name="picto"><twig:Austral:Picto name="austral-picto/eye"/></twig:block>
+      </twig:Austral:Button>
+    </header>
+    <iframe src="{{ preview_url }}" title="{{ preview_title }}" sandbox="" referrerpolicy="no-referrer" loading="lazy" width="100%" height="800"></iframe>
+  </section>
+{%- endif -%}

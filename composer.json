@@ -1,10 +1,12 @@
 {
     "name": "austral/email-bundle",
     "type": "symfony-bundle",
-    "description": "Create template email and view send email log",
+    "description": "Austral Email Bundle: templates of emails edited in the back office, sent synchronously or with Messenger, and the history of the emails sent",
     "keywords": [
         "Austral",
-        "Email"
+        "Email",
+        "Mailer",
+        "Symfony"
     ],
     "license": "MIT",
     "homepage": "https://austral.dev",
@@ -17,26 +19,70 @@
     ],
     "require": {
         "php": ">=8.4 <9.0",
+        "ext-json": "*",
         "austral/contracts": "^4.0",
-        "austral/tools-bundle": "^4.0",
-        "austral/entity-translate-bundle": "^4.0",
         "austral/entity-bundle": "^4.0",
-        "symfony/routing": "^7.4",
-        "symfony/proxy-manager-bridge": "^6.4 || ^7.4",
-        "symfony/notifier": "^7.4",
-        "symfony/mailer": "^7.4"
+        "austral/entity-translate-bundle": "^4.0",
+        "austral/tools-bundle": "^4.0",
+        "doctrine/collections": "^2.2 || ^3.1",
+        "doctrine/dbal": "^4.0",
+        "doctrine/doctrine-bundle": "^3.2.2",
+        "doctrine/orm": "^3.7",
+        "psr/log": "^3.0",
+        "ramsey/uuid": "^4.9.1",
+        "symfony/config": "^7.4",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/event-dispatcher": "^7.4",
+        "symfony/event-dispatcher-contracts": "^3.5",
+        "symfony/http-foundation": "^7.4",
+        "symfony/http-kernel": "^7.4",
+        "symfony/mailer": "^7.4",
+        "symfony/mime": "^7.4",
+        "symfony/yaml": "^7.4",
+        "twig/twig": "^3.21"
     },
     "require-dev": {
+        "austral/admin-bundle": "^4.0",
+        "austral/design-bundle": "^4.0",
+        "austral/entity-file-bundle": "^4.0",
+        "austral/filter-bundle": "^4.0",
+        "austral/form-bundle": "^4.0",
+        "austral/http-bundle": "^4.0",
+        "austral/list-bundle": "^4.0",
+        "austral/security-bundle": "^4.0",
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
-        "phpstan/phpstan-symfony": "^2.0"
+        "phpstan/phpstan-symfony": "^2.0",
+        "phpunit/phpunit": "^11.5",
+        "symfony/browser-kit": "^7.4",
+        "symfony/css-selector": "^7.4",
+        "symfony/dom-crawler": "^7.4",
+        "symfony/error-handler": "^7.4",
+        "symfony/framework-bundle": "^7.4",
+        "symfony/messenger": "^7.4",
+        "symfony/routing": "^7.4",
+        "symfony/security-bundle": "^7.4",
+        "symfony/translation": "^7.4",
+        "symfony/translation-contracts": "^3.5",
+        "symfony/twig-bundle": "^7.4",
+        "symfony/ux-twig-component": "^2.0",
+        "symfony/validator": "^7.4"
+    },
+    "suggest": {
+        "austral/admin-bundle": "For the modules of the templates and of the history in the back office, the test and the preview of the emails (Bridge/Admin)",
+        "symfony/messenger": "To send the emails with a worker (austral_email.async)"
     },
     "config": {
         "sort-packages": true
     },
     "autoload": {
         "psr-4": {
-            "Austral\\EmailBundle\\": ""
+            "Austral\\EmailBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Austral\\EmailBundle\\Tests\\": "tests/"
         }
     },
     "minimum-stability": "dev",

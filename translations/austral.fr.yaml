@@ -1,0 +1,129 @@
+# Traductions d'email-bundle dans l'admin (domaine austral).
+pages:
+  names:
+    email:
+      singular:                                 Email
+      plural:                                   Emails
+    emailTemplate:
+      singular:                                 Email
+      plural:                                   Emails
+    emailHistory:
+      singular:                                 Historique
+      plural:                                   Historiques
+
+fields:
+  keyname:
+    entitled:                                   Clé
+  isEnabled:
+    entitled:                                   Activé
+  type:
+    entitled:                                   Type de contenu
+  entitledEmail:
+    entitled:                                   Objet de l'email
+  contentEmail:
+    entitled:                                   Contenu de l'email
+  templatePath:
+    entitled:                                   Template Twig
+  emailFrom:
+    entitled:                                   Expéditeur
+  emailsTo:
+    entitled:                                   Destinataires
+  emailsToCc:
+    entitled:                                   Copies
+  emailsToCci:
+    entitled:                                   Copies cachées
+  emailReplyTo:
+    entitled:                                   Adresse de réponse
+  vars:
+    entitled:                                   Variables disponibles
+  varsGeneric:
+    entitled:                                   Variables de tous les emails
+  emailTemplateKeyname:
+    entitled:                                   Modèle
+  status:
+    entitled:                                   Statut
+  created:
+    entitled:                                   Date
+  updated:
+    entitled:                                   Mis à jour
+  anonymize:
+    entitled:                                   Anonymisation
+
+fieldset:
+  emails:                                       Adresses
+  content:                                      Contenu
+  logs:                                         Journal
+
+button:
+  new:
+    emailAddress:                               Ajouter une adresse
+
+choices:
+  email:
+    type:
+      wysiwyg:                                  Rédigé dans l'administration
+      template:                                 Template Twig
+
+actions:
+  preview:                                      Aperçu
+  send-email:                                   Envoyer
+  show:                                         Voir
+
+confirm:
+  send-email:                                   Renvoyer cet email ?
+
+email:
+  status:
+    create:                                     Créé
+    send:                                       Envoyé
+    error:                                      Erreur
+    disabled:                                   Non envoyé (modèle désactivé)
+  flash:
+    sent:                                       L'email est envoyé.
+    not_sent:                                   L'email n'est pas envoyé, voir l'historique.
+  vars:
+    none:                                       Aucune variable.
+  send:
+    title:                                      Test de l'email
+    parameters:                                 Variables de l'email
+    default_vars:                               Variables données à tous les emails
+  actions:
+    send_test:                                  Envoyer le test
+    open_preview:                               Ouvrir l'aperçu
+  preview:
+    title:                                      Aperçu
+    error:                                      L'email ne peut pas être affiché, vérifiez son template Twig.
+  template_path:
+    helper:                                     'Template Twig du projet, se terminant par « .html.twig », dans un dossier autorisé par « austral_email.template_paths ».'
+  history:
+    anonymized:                                 Les adresses sont masquées
+    no_logs:                                    Aucune étape enregistrée.
+    resend_anonymized:                          'L''historique est anonymisé, ses variables ne sont pas gardées : l''email ne peut pas être renvoyé.'
+    resend_secret:                              'L''email avait des variables secrètes, jamais gardées : il ne peut pas être renvoyé.'
+    resend_template:                            'Le modèle de l''email est inconnu : il ne peut pas être renvoyé.'
+  configuration:
+    async:
+      entitled:                                 Envoi asynchrone
+      description:                              'Les emails sont envoyés par le worker de Messenger quand il tourne (« austral_email.async »).'
+    worker:
+      entitled:                                 Worker de Messenger
+      description:                              'Sans worker « messenger:consume » (vu par « austral:tools:status-checker »), les emails sont envoyés tout de suite.'
+      no_messenger:                             "symfony/messenger n'est pas installé : les emails sont envoyés tout de suite."
+    create_not_exist:
+      entitled:                                 Création des modèles inconnus
+      description:                              'Un modèle inconnu à l''envoi d''un email est créé (« austral_email.create_not_exist »).'
+    history:
+      entitled:                                 Historique des emails
+      description:                              'Chaque email envoyé est gardé dans l''historique (« austral_email.history.enabled »).'
+    anonymize:
+      entitled:                                 Anonymisation de l'historique
+      description:                              'L''historique ne garde ni variables ni contenu rendu, masque les adresses (erreurs comprises) et ne peut pas renvoyer un email (« austral_email.history.anonymize »).'
+    from:
+      entitled:                                 Expéditeur par défaut
+      description:                              'Expéditeur des modèles créés à l''envoi d''un email (« austral_email.defaults.from »).'
+
+configuration:
+  descriptions:
+    email:                                      Les modèles des emails et leur envoi.
+  categories:
+    email:                                      Emails

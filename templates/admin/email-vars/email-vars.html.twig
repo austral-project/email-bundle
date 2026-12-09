@@ -1,0 +1,31 @@
+{#
+ # This file is part of the Austral Email Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # The variables of a template, in the column on the right of its form (TemplateField "vars" of EmailTemplateAdmin).
+ # Variables: default_vars (austral_email.defaults.vars: name => value, given to every email), template_vars (names
+ # of the variables of the template), form, austral.
+ # Override it in templates/bundles/AustralEmailBundle/admin/email-vars/email-vars.html.twig.
+ #}
+{%- trans_default_domain 'austral' -%}
+<div class="field-row field-row-template field-row-vars">
+  <twig:Austral:Title htmlTag="h3" size="xs" value="{{ 'fields.vars.entitled'|trans({}, 'austral')|e }}"/>
+  {%- if default_vars is not empty -%}
+    <p>{{ 'fields.varsGeneric.entitled'|trans }}</p>
+    <dl class="austral-admin-details">
+      {%- for name, value in default_vars -%}
+        <dt><code class="austral-admin-code">%{{ name }}%</code></dt><dd>{{ value }}</dd>
+      {%- endfor -%}
+    </dl>
+  {%- endif -%}
+  {%- if template_vars is not empty -%}
+    <ul class="austral-admin-code-list">
+      {%- for name in template_vars -%}
+        <li><code class="austral-admin-code">%{{ name }}%</code></li>
+      {%- endfor -%}
+    </ul>
+  {%- else -%}
+    <p>{{ 'email.vars.none'|trans }}</p>
+  {%- endif -%}
+</div>
