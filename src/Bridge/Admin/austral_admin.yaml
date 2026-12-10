@@ -25,7 +25,7 @@ austral_admin:
         position:                 700
       children:
         template:
-          name:                   Email
+          name:                   Templates
           picto:                  austral-picto/mail
           pictoTile:              email
           route:                  template
