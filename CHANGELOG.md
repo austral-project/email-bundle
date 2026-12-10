@@ -35,6 +35,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- Pages of a sent email and of the sending of a template: the back button to the list is in the place of the picto of the headband (`backUrl` of `Austral:Headband`, design-bundle), no longer in its actions
 - Module `email/template` of the admin: name `Templates` (was `Email`, as its parent): its roles are named `Email / Templates - <action>`
 - **BREAKING** PHP 8.4, Symfony 7.4, Doctrine ORM 3; the entities are mapped with attributes; every PHP file is in strict mode (`declare(strict_types=1)`).
 - **BREAKING** An email is sent with `EmailSender::send(TemplateEmail)`, no longer by dispatching `EmailSenderEvent` nor with the stateful `EmailSender` of 3.1 (`setLanguage()`, `initEmailTemplateByKeymane()`, `setObject()`, `addVars()`, `execute()`).

@@ -22,11 +22,8 @@
 {%- block content -%}
   <article class="austral-email-send">
     {#- In the blocks of a component, trans_default_domain does not apply: the domain is given -#}
-    <twig:Austral:Headband title="{{ heading }}" subTitle="{{ 'email.send.title'|trans({}, 'austral') }}">
+    <twig:Austral:Headband title="{{ heading }}" subTitle="{{ 'email.send.title'|trans({}, 'austral') }}" backUrl="{{ list_url }}">
       <twig:block name="actions">
-        <twig:Austral:Button href="{{ list_url }}" entitled="{{ 'actions.back'|trans({}, 'austral') }}" theme="ghost" size="sm">
-          <twig:block name="picto"><twig:Austral:Picto name="austral-picto/arrow-left"/></twig:block>
-        </twig:Austral:Button>
         {%- if edit_url -%}
           <twig:Austral:Button href="{{ edit_url }}" entitled="{{ 'actions.edit'|trans({}, 'austral') }}" theme="ghost" size="sm">
             <twig:block name="picto"><twig:Austral:Picto name="austral-picto/edit"/></twig:block>

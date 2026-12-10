@@ -70,6 +70,7 @@ final class RightsTest extends AdminWebTestCase
     $crawler = $this->client->request('GET', self::HISTORY.'/'.$history->getId().'/show');
     self::assertResponseIsSuccessful();
     self::assertSame(0, $crawler->filter('form[action$="/send-email"]')->count(), 'No sending again without ROLE_EMAIL_HISTORY_SEND_EMAIL.');
+    self::assertStringStartsWith(self::HISTORY, (string) $crawler->filter('header.headband a.headband-back')->attr('href'), 'Back button of the headband: the list.');
     $this->client->request('GET', self::HISTORY.'/'.$history->getId().'/preview');
     $this->assertIsAPreview();
   }

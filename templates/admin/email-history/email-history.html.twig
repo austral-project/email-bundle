@@ -50,11 +50,8 @@
 {%- block content -%}
   <article class="austral-email-history">
     {#- In the blocks of a component, trans_default_domain does not apply: the domain is given -#}
-    <twig:Austral:Headband title="{{ heading }}" subTitle="{{ ('email.status.' ~ history.status)|trans({}, 'austral') ~ ' · ' ~ history.created|date(date_format) }}">
+    <twig:Austral:Headband title="{{ heading }}" subTitle="{{ ('email.status.' ~ history.status)|trans({}, 'austral') ~ ' · ' ~ history.created|date(date_format) }}" backUrl="{{ list_url }}">
       <twig:block name="actions">
-        <twig:Austral:Button href="{{ list_url }}" entitled="{{ 'actions.back'|trans({}, 'austral') }}" theme="ghost" size="sm">
-          <twig:block name="picto"><twig:Austral:Picto name="austral-picto/arrow-left"/></twig:block>
-        </twig:Austral:Button>
         {#- Sending again: a POST form (CSRF token), given by the Admin only when granted -#}
         {%- if send_url -%}
           <form method="post" action="{{ send_url }}" class="austral-admin-inline" data-confirm="{{ 'confirm.send-email'|trans({}, 'austral') }}" data-confirm-yes="{{ 'confirm.yes'|trans({}, 'austral') }}" data-confirm-no="{{ 'confirm.no'|trans({}, 'austral') }}">
