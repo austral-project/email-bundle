@@ -28,9 +28,9 @@ use Austral\EmailBundle\Model\EmailVars;
 use Austral\EmailBundle\Model\TemplateEmail;
 use Austral\EmailBundle\Services\EmailRenderer;
 use Austral\EmailBundle\Services\EmailSender;
+use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\CollectionEmbedField;
 use Austral\FormBundle\Field\SelectField;
-use Austral\FormBundle\Field\SwitchField;
 use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Field\WysiwygField;
@@ -279,7 +279,18 @@ final class EmailTemplateAdmin extends Admin
   private function addRightFieldset(FormMapper $mapper, ?EmailTemplateInterface $template): void
   {
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
-      ->add(SwitchField::create('isEnabled'))
+      ->add(ChoiceField::create('isEnabled', [
+        'choices.status.no' => ['value' => false, 'colors' => [
+          'backgroundHighlight' => 'var(--color-2-10)',
+          'colorChecked' => 'var(--color-2-md)',
+          'colorHover' => 'var(--color-2-md)',
+        ]],
+        'choices.status.yes' => ['value' => true, 'colors' => [
+          'backgroundHighlight' => 'var(--others-info-succes-lg)',
+          'colorChecked' => 'var(--others-info-succes-sg)',
+          'colorHover' => 'var(--others-info-succes-sg)',
+        ]],
+      ], ['direction' => ChoiceField::DIRECTION_VERTICAL]))
       ->add(TemplateField::create('vars', self::TEMPLATE_VARS, [], [
         'default_vars' => $this->renderer->getDefaultVars(),
         'template_vars' => $template?->getVars() ?? [],

@@ -13,6 +13,7 @@
     "Austral\\AdminBundle\\Routing\\AdminUrlGenerator",
     "Austral\\FormBundle\\Field\\CollectionEmbedField",
     "Austral\\FormBundle\\Field\\SelectField",
+    "Austral\\FormBundle\\Field\\ChoiceField",
     "Austral\\FormBundle\\Field\\SwitchField",
     "Austral\\FormBundle\\Field\\TemplateField",
     "Austral\\FormBundle\\Field\\TextField",
