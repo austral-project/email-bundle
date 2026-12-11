@@ -156,7 +156,7 @@ An email is queued in Messenger (`Austral\EmailBundle\Message\EmailSenderMessage
 
 - it is asynchronous: argument `async` of `send()` (`true`, `false`, `null` = `austral_email.async`);
 - symfony/messenger is installed (the bus `messenger.default_bus`);
-- a worker `messenger:consume` runs, as seen by `php bin/console austral:tools:status-checker` (tools-bundle), which must run too;
+- a worker `messenger:consume` runs, as seen by its heartbeat (`ServicesStatusChecker` of tools-bundle, written by the worker in the pool `austral_tools.status.cache_pool`: a pool shared by the web server and the worker when they run in separate containers);
 - it has no secret variable.
 
 Otherwise it is sent at once, and also when the message cannot be dispatched. Route the message to a transport of the project:
@@ -173,7 +173,6 @@ framework:
 
 ```bash
 php bin/console messenger:consume async
-php bin/console austral:tools:status-checker
 ```
 
 Without routing, the message is handled at once by the bus, in the request. The worker reads the template again: a template deleted or disabled since the email was queued is not sent (a line `error` or `disabled` in the history). The files attached must be readable by the worker. If the project also routes `Symfony\Component\Mailer\Messenger\SendEmailMessage` to a transport, the mailer queues the email too: the status `send` of the history means that the email was given to the mailer.

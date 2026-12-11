@@ -218,7 +218,7 @@ final class EmailSender
 
   /**
    * isWorkerRunning
-   * A worker "messenger:consume" runs, as written by the command austral:tools:status-checker.
+   * A worker "messenger:consume" runs, as seen by its heartbeat (ServicesStatusChecker of tools-bundle).
    *
    * @return bool
    */

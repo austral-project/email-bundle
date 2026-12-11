@@ -35,6 +35,7 @@ use Doctrine\ORM\Events;
 use Doctrine\ORM\Mapping\Driver\AttributeDriver;
 use Doctrine\ORM\Tools\ResolveTargetEntityListener;
 use Doctrine\ORM\Tools\SchemaTool;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -44,7 +45,7 @@ use Twig\Loader\ArrayLoader;
 /**
  * The services of the bundle on a SQLite database (the entities of Fixtures/Entity), built as the container of the
  * bundle builds them: a fake mailer, the Twig templates of the tests in an ArrayLoader and the state of the worker
- * of Messenger written by the real ServicesStatusChecker of tools-bundle in a temporary folder.
+ * of Messenger kept by the real ServicesStatusChecker of tools-bundle in an ArrayAdapter.
  */
 final class EmailKit
 {
@@ -57,11 +58,6 @@ final class EmailKit
    * Prefixes of austral_email.template_paths of the tests.
    */
   public const array TEMPLATE_PATHS = ['emails/'];
-
-  /**
-   * Services of ServicesStatusChecker (austral.tools.services): the worker of Messenger.
-   */
-  public const array SERVICES = ['messenger' => ['name' => 'Messenger', 'command' => EmailSender::WORKER_COMMAND]];
 
   /**
    * @var string
@@ -172,7 +168,7 @@ final class EmailKit
     $this->histories = new EmailHistoryEntityManager($this->doctrine, $this->dispatcher, EmailHistory::class);
     $this->renderer = new EmailRenderer($this->twig, $this->dispatcher, $defaultVars, self::TEMPLATE_PATHS);
     $this->delivery = new EmailDelivery($this->mailer, $this->renderer, $this->histories, $this->doctrine, $anonymize, $this->logger);
-    $this->statusChecker = new ServicesStatusChecker($this->projectDir, self::SERVICES);
+    $this->statusChecker = new ServicesStatusChecker(new ArrayAdapter());
   }
 
   /**
@@ -227,7 +223,7 @@ final class EmailKit
 
   /**
    * worker
-   * The state of the worker "messenger:consume", as the command austral:tools:status-checker writes it.
+   * The state of the worker "messenger:consume", as its heartbeat gives it (WorkerHeartbeatListener of tools-bundle).
    *
    * @param bool $running
    *
@@ -235,7 +231,14 @@ final class EmailKit
    */
   public function worker(bool $running): void
   {
-    $this->statusChecker->write($running ? 'run' : 'stop');
+    if ($running)
+    {
+      $this->statusChecker->beat(EmailSender::WORKER_COMMAND);
+    }
+    else
+    {
+      $this->statusChecker->stop(EmailSender::WORKER_COMMAND);
+    }
   }
 
   /**

@@ -164,7 +164,7 @@ framework:
 
 > **Warning:** a project that used the transports `async` or `failed`, or the bus `command_bus`, defined by the bundle in 3.1 must define them itself. Without routing, `EmailSenderMessage` is handled at once by the bus, in the request.
 
-An email is queued when it is asynchronous (`async` of `send()`, else `austral_email.async`), symfony/messenger is installed (`messenger.default_bus`), a worker `messenger:consume` runs and the email has no secret variable. Otherwise, or when the message cannot be dispatched, it is sent at once. The worker is seen through the status file written by `php bin/console austral:tools:status-checker` (tools-bundle): keep this command running, otherwise every email is sent at once.
+An email is queued when it is asynchronous (`async` of `send()`, else `austral_email.async`), symfony/messenger is installed (`messenger.default_bus`), a worker `messenger:consume` runs and the email has no secret variable. Otherwise, or when the message cannot be dispatched, it is sent at once. The worker is seen through its heartbeat (tools-bundle, pool `austral_tools.status.cache_pool`): share this pool between the web server and the worker, otherwise every email is sent at once.
 
 ```diff
   # config/packages/austral_email.yaml

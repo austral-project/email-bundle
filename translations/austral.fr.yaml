@@ -107,7 +107,7 @@ email:
       description:                              'Les emails sont envoyés par le worker de Messenger quand il tourne (« austral_email.async »).'
     worker:
       entitled:                                 Worker de Messenger
-      description:                              'Sans worker « messenger:consume » (vu par « austral:tools:status-checker »), les emails sont envoyés tout de suite.'
+      description:                              'Sans worker « messenger:consume » (vu par son battement), les emails sont envoyés tout de suite.'
       no_messenger:                             "symfony/messenger n'est pas installé : les emails sont envoyés tout de suite."
     create_not_exist:
       entitled:                                 Création des modèles inconnus

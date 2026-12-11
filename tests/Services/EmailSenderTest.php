@@ -311,7 +311,7 @@ final class EmailSenderTest extends TestCase
     $bus = new FakeBus();
 
     $sender = $this->kit->sender(async: true, bus: $bus);
-    self::assertFalse($sender->isWorkerRunning(), 'austral:tools:status-checker never ran.');
+    self::assertFalse($sender->isWorkerRunning(), 'The worker never beat.');
     self::assertTrue($sender->send(TemplateEmail::create('contact')->vars(['email' => 'ada@austral.dev'])));
 
     self::assertSame([], $bus->messages);
