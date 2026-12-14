@@ -137,7 +137,7 @@ final class EmailTemplateAdmin extends Admin
       ->add(new SwitchColumn('isEnabled', $event->toggle('isEnabled')))
       ->add(new ValueColumn('emailsTo', [
         'label' => 'fields.emailsTo.entitled',
-        'getter' => static fn (EmailTemplateInterface $template): string => implode(', ', self::translate($template)?->getEmailsTo() ?? []),
+        'getter' => fn (EmailTemplateInterface $template): string => implode(', ', $this->translate($template)?->getEmailsTo() ?? []),
       ]))
       ->add(new DateColumn('updated', ['date_format' => 'd/m/Y']));
   }
@@ -181,8 +181,8 @@ final class EmailTemplateAdmin extends Admin
     {
       throw new MethodNotAllowedHttpException(['GET'], 'The preview of an email is a GET.');
     }
-    $template = self::template($event);
-    $template->setCurrentLanguage(self::language($event));
+    $template = $this->template($event);
+    $template->setCurrentLanguage($this->language($event));
     $previewVars = $this->dispatcher->dispatch(new EmailPreviewVarsEvent($template), EmailPreviewVarsEvent::NAME);
     $vars = new EmailVars($previewVars->getVars(), $previewVars->getHtmlVars());
     try
@@ -211,10 +211,10 @@ final class EmailTemplateAdmin extends Admin
    */
   public function sendEmail(PageAdminEvent $event): void
   {
-    $template = self::template($event);
+    $template = $this->template($event);
     $module = $event->getModule();
     $request = $event->getRequest();
-    $language = self::language($event);
+    $language = $this->language($event);
     $template->setCurrentLanguage($language);
 
     if ($request->isMethod('POST'))
@@ -403,9 +403,9 @@ final class EmailTemplateAdmin extends Admin
       'entry' => ['mapper' => $entry],
       'prototype' => ['data' => new EmailAddress()],
       'allow' => ['child' => false, 'add' => true, 'delete' => true],
-      'getter' => static fn (EmailTemplateInterface $template): array => EmailAddress::fromList(self::addresses(self::translate($template), $name)),
-      'setter' => static function (EmailTemplateInterface $template, mixed $addresses) use ($name): void {
-        self::setAddresses(self::translate($template), $name, EmailAddress::list(is_iterable($addresses) ? $addresses : []));
+      'getter' => fn (EmailTemplateInterface $template): array => EmailAddress::fromList($this->addresses($this->translate($template), $name)),
+      'setter' => function (EmailTemplateInterface $template, mixed $addresses) use ($name): void {
+        $this->setAddresses($this->translate($template), $name, EmailAddress::list(is_iterable($addresses) ? $addresses : []));
       },
     ]);
   }
@@ -418,7 +418,7 @@ final class EmailTemplateAdmin extends Admin
    *
    * @return list<string>
    */
-  private static function addresses(?EmailTemplateTranslateInterface $translate, string $name): array
+  private function addresses(?EmailTemplateTranslateInterface $translate, string $name): array
   {
     return match ($name)
     {
@@ -437,7 +437,7 @@ final class EmailTemplateAdmin extends Admin
    *
    * @return void
    */
-  private static function setAddresses(?EmailTemplateTranslateInterface $translate, string $name, array $addresses): void
+  private function setAddresses(?EmailTemplateTranslateInterface $translate, string $name, array $addresses): void
   {
     match ($name)
     {
@@ -455,7 +455,7 @@ final class EmailTemplateAdmin extends Admin
    *
    * @return EmailTemplateTranslateInterface|null
    */
-  private static function translate(EmailTemplateInterface $template): ?EmailTemplateTranslateInterface
+  private function translate(EmailTemplateInterface $template): ?EmailTemplateTranslateInterface
   {
     $translate = $template->getTranslateCurrent();
 
@@ -495,7 +495,7 @@ final class EmailTemplateAdmin extends Admin
    *
    * @return string
    */
-  private static function language(PageAdminEvent $event): string
+  private function language(PageAdminEvent $event): string
   {
     return $event->getModule()->getLanguage() ?? $event->getRequest()->getLocale();
   }
@@ -509,7 +509,7 @@ final class EmailTemplateAdmin extends Admin
    *
    * @throws \LogicException when the module is not a module of the templates
    */
-  private static function template(PageAdminEvent $event): EmailTemplateInterface
+  private function template(PageAdminEvent $event): EmailTemplateInterface
   {
     $template = $event->getObject();
     if (!$template instanceof EmailTemplateInterface)

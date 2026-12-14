@@ -142,7 +142,7 @@ final class TemplateEmail
    */
   public function vars(array $vars, string $prefix = ''): self
   {
-    $this->vars = array_merge($this->vars, self::flatten($vars, $prefix));
+    $this->vars = array_merge($this->vars, $this->flatten($vars, $prefix));
 
     return $this;
   }
@@ -159,7 +159,7 @@ final class TemplateEmail
    */
   public function htmlVars(array $htmlVars, string $prefix = ''): self
   {
-    $this->htmlVars = array_merge($this->htmlVars, self::flatten($htmlVars, $prefix));
+    $this->htmlVars = array_merge($this->htmlVars, $this->flatten($htmlVars, $prefix));
 
     return $this;
   }
@@ -176,7 +176,7 @@ final class TemplateEmail
    */
   public function secretVars(array $secretVars, string $prefix = ''): self
   {
-    $this->secretVars = array_merge($this->secretVars, self::flatten($secretVars, $prefix));
+    $this->secretVars = array_merge($this->secretVars, $this->flatten($secretVars, $prefix));
 
     return $this;
   }
@@ -286,7 +286,7 @@ final class TemplateEmail
    *
    * @return array<string, string>
    */
-  private static function flatten(array $vars, string $prefix): array
+  private function flatten(array $vars, string $prefix): array
   {
     return EmailVars::flatten($vars, $prefix);
   }

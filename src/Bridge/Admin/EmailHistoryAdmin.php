@@ -141,7 +141,7 @@ final class EmailHistoryAdmin extends Admin
    */
   public function show(PageAdminEvent $event): void
   {
-    $history = self::history($event);
+    $history = $this->history($event);
     $module = $event->getModule();
     $content = $this->content($history);
 
@@ -151,7 +151,7 @@ final class EmailHistoryAdmin extends Admin
       'logs' => array_reverse($history->getLogs()),
       'preview_url' => $module->isGranted(self::ACTION_PREVIEW) ? $this->urls->object($module, self::ACTION_PREVIEW, $history) : null,
       'send_url' => $module->isGranted(self::ACTION_SEND) && $this->sender->canResend($history) ? $this->urls->object($module, self::ACTION_SEND, $history) : null,
-      'resend_blocked' => !$module->isGranted(self::ACTION_SEND) ? null : self::resendBlocked($history),
+      'resend_blocked' => !$module->isGranted(self::ACTION_SEND) ? null : $this->resendBlocked($history),
       'list_url' => $this->urls->module($module),
     ]);
   }
@@ -172,7 +172,7 @@ final class EmailHistoryAdmin extends Admin
     {
       throw new MethodNotAllowedHttpException(['GET'], 'The preview of an email is a GET.');
     }
-    $event->setResponse(new EmailPreviewResponse($this->content(self::history($event))->html));
+    $event->setResponse(new EmailPreviewResponse($this->content($this->history($event))->html));
   }
 
   /**
@@ -193,9 +193,9 @@ final class EmailHistoryAdmin extends Admin
     {
       throw new MethodNotAllowedHttpException(['POST'], 'An email is sent again with a POST.');
     }
-    $history = self::history($event);
+    $history = $this->history($event);
     $module = $event->getModule();
-    if (null !== ($blocked = self::resendBlocked($history)))
+    if (null !== ($blocked = $this->resendBlocked($history)))
     {
       FormPage::flash($request, 'error', $blocked);
     }
@@ -263,7 +263,7 @@ final class EmailHistoryAdmin extends Admin
    *
    * @return string|null null when the email can be sent again, else the translation key of the reason
    */
-  private static function resendBlocked(EmailHistoryInterface $history): ?string
+  private function resendBlocked(EmailHistoryInterface $history): ?string
   {
     return match (true)
     {
@@ -283,7 +283,7 @@ final class EmailHistoryAdmin extends Admin
    *
    * @throws \LogicException when the module is not a module of the history
    */
-  private static function history(PageAdminEvent $event): EmailHistoryInterface
+  private function history(PageAdminEvent $event): EmailHistoryInterface
   {
     $history = $event->getObject();
     if (!$history instanceof EmailHistoryInterface)
