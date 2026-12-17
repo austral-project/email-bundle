@@ -28,7 +28,7 @@ final class EmailTemplateModuleTest extends AdminWebTestCase
     $crawler = $this->client->request('GET', '/austral-admin/email');
 
     self::assertResponseIsSuccessful();
-    self::assertSame([self::TEMPLATES, self::HISTORY], $crawler->filter('.tiles-area a.tile-link')->each(static fn ($link): string => (string) $link->attr('href')));
+    self::assertSame([self::TEMPLATES, self::HISTORY], $crawler->filter('main a[href^="/austral-admin/email/"]')->each(static fn ($link): string => (string) $link->attr('href')));
   }
 
   public function testTheListOfTheTemplates(): void
