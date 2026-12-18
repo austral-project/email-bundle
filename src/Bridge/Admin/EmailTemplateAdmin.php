@@ -361,7 +361,8 @@ final class EmailTemplateAdmin extends Admin
       ->add(TextField::create('entitledEmail', ['required' => true]))
       ->add(WysiwygField::create('contentEmail', [
         'container_class' => 'view-element-by-choices element-view-'.EmailTemplateInterface::TYPE_WYSIWYG,
-        'wysiwyg_options' => ['tagStyles' => self::TAG_STYLES],
+        // No variables of the other bundles (website...): they are not replaced in an email
+        'wysiwyg_options' => ['tagStyles' => self::TAG_STYLES, 'variables' => false],
       ]))
       ->add(TextField::create('templatePath', [
         'container_class' => 'view-element-by-choices element-view-'.EmailTemplateInterface::TYPE_TEMPLATE,
