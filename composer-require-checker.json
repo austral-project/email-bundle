@@ -18,6 +18,7 @@
     "Austral\\FormBundle\\Field\\TemplateField",
     "Austral\\FormBundle\\Field\\TextField",
     "Austral\\FormBundle\\Field\\WysiwygField",
+    "Austral\\FormBundle\\Field\\SwitcherField",
     "Austral\\FormBundle\\Layout\\Fieldset",
     "Austral\\FormBundle\\Mapper\\FormMapper",
     "Austral\\ListBundle\\Column\\ChoicesColumn",
