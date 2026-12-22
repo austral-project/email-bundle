@@ -210,16 +210,23 @@ final class EmailHistoryAdmin extends Admin
 
   /**
    * statusChoices
-   * The statuses for the ChoicesColumn: value => translation key.
+   * The statuses for the ChoicesColumn: value => its translation key and its color (status of a choice of
+   * ChoicesColumn: created info, sent success, error error, disabled neutral).
    *
-   * @return array<string, string>
+   * @return array<string, array{label: string, status: string}>
    */
   public static function statusChoices(): array
   {
+    $colors = [
+      EmailHistoryInterface::STATUS_CREATE => 'info',
+      EmailHistoryInterface::STATUS_SEND => 'success',
+      EmailHistoryInterface::STATUS_ERROR => 'error',
+      EmailHistoryInterface::STATUS_DISABLED => 'neutral',
+    ];
     $choices = [];
-    foreach ([EmailHistoryInterface::STATUS_CREATE, EmailHistoryInterface::STATUS_SEND, EmailHistoryInterface::STATUS_ERROR, EmailHistoryInterface::STATUS_DISABLED] as $status)
+    foreach ($colors as $status => $color)
     {
-      $choices[$status] = "email.status.{$status}";
+      $choices[$status] = ['label' => "email.status.{$status}", 'status' => $color];
     }
 
     return $choices;

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\EmailBundle\Tests\Bridge\Admin;
 
+use Austral\EmailBundle\Bridge\Admin\EmailHistoryAdmin;
 use Austral\EmailBundle\Entity\Interfaces\EmailHistoryInterface;
 use Austral\EmailBundle\Model\TemplateEmail;
 
@@ -37,6 +38,16 @@ final class EmailHistoryModuleTest extends AdminWebTestCase
     self::assertSame(0, $crawler->filter('a[href$="/new"]')->count(), 'No creation.');
     self::assertSame(0, $crawler->filter('a[href$="/edit"]')->count(), 'No form.');
     self::assertGreaterThan(0, $crawler->filter('a[href$="/'.$history->getId().'/show"]')->count());
+  }
+
+  public function testTheStatusesOfTheListHaveTheirColor(): void
+  {
+    self::assertSame([
+      EmailHistoryInterface::STATUS_CREATE => ['label' => 'email.status.create', 'status' => 'info'],
+      EmailHistoryInterface::STATUS_SEND => ['label' => 'email.status.send', 'status' => 'success'],
+      EmailHistoryInterface::STATUS_ERROR => ['label' => 'email.status.error', 'status' => 'error'],
+      EmailHistoryInterface::STATUS_DISABLED => ['label' => 'email.status.disabled', 'status' => 'neutral'],
+    ], EmailHistoryAdmin::statusChoices());
   }
 
   public function testThePageOfAnEmail(): void
