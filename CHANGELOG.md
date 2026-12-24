@@ -68,6 +68,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- The closure given to `EmailTemplateRepository::retrieveByKeyname()` is called directly, as in entity-bundle: a `static` closure is no longer ignored, and `$this` is the object that writes it.
 - A value written by a visitor is no longer read as a variable (variables replaced once) nor inserted as HTML (escaped).
 - The preview of an email is no longer a public route: it is an action of the back office, with the rights of the module, in a sandboxed iframe.
 - The test of a template and the sending again of an email are POST with a CSRF token.

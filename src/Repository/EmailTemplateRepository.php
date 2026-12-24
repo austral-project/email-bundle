@@ -30,7 +30,7 @@ class EmailTemplateRepository extends EntityRepository
    * The template of a key, with its translations.
    *
    * @param string        $keyname
-   * @param \Closure|null $closure called with the query builder (bound to the repository)
+   * @param \Closure|null $closure called with the query builder
    *
    * @return EmailTemplateInterface|null
    */
@@ -43,7 +43,7 @@ class EmailTemplateRepository extends EntityRepository
     $queryBuilder = $this->queryBuilderExtends('retrieve-by-key', $queryBuilder);
     if (null !== $closure)
     {
-      $closure->call($this, $queryBuilder);
+      $closure($queryBuilder);
     }
     $template = $queryBuilder->getQuery()->getOneOrNullResult();
 

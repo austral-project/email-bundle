@@ -96,7 +96,7 @@ class EmailHistoryEntityManager extends EntityManager
    * The history of an id, null when it does not exist or is not a history.
    *
    * @param string        $id
-   * @param callable|null $closure called with the query builder (bound to the repository)
+   * @param callable|null $closure called with the query builder
    *
    * @return EmailHistoryInterface|null
    */

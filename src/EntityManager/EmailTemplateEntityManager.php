@@ -103,7 +103,7 @@ class EmailTemplateEntityManager extends EntityManager
    * retrieveByKeyname
    *
    * @param string        $keyname
-   * @param \Closure|null $closure called with the query builder (bound to the repository)
+   * @param \Closure|null $closure called with the query builder
    *
    * @return EmailTemplateInterface|null
    */
