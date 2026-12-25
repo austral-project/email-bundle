@@ -49,4 +49,27 @@ class EmailTemplateRepository extends EntityRepository
 
     return $template instanceof EmailTemplateInterface ? $template : null;
   }
+
+  /**
+   * isKeynameUsed
+   * A template has this key, in the same query as retrieveByKeyname() (queryBuilderExtends()).
+   *
+   * @param string      $keyname
+   * @param string|null $exceptId id of a template left out: the one being edited
+   *
+   * @return bool
+   */
+  public function isKeynameUsed(string $keyname, ?string $exceptId = null): bool
+  {
+    $queryBuilder = $this->createQueryBuilder('root')
+      ->where('root.keyname = :keyname')
+      ->setParameter('keyname', $keyname);
+    $queryBuilder = $this->queryBuilderExtends('retrieve-by-key', $queryBuilder);
+    if (null !== $exceptId)
+    {
+      $queryBuilder->andWhere('root.id != :exceptId')->setParameter('exceptId', $exceptId);
+    }
+
+    return [] !== $queryBuilder->select('root.id')->setMaxResults(1)->getQuery()->getScalarResult();
+  }
 }

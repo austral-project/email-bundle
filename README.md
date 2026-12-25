@@ -23,16 +23,26 @@ The templates of the emails of the site, written in the back office by language,
 composer require austral/email-bundle
 ```
 
-If you do not use Symfony Flex, register the bundle in `config/bundles.php`:
+If you do not use Symfony Flex, register the bundle and those it needs in `config/bundles.php`:
 
 ```php
 return [
     // ...
+    Austral\ToolsBundle\AustralToolsBundle::class => ['all' => true],
+    Austral\EntityBundle\AustralEntityBundle::class => ['all' => true],
+    Austral\EntityTranslateBundle\AustralEntityTranslateBundle::class => ['all' => true],
     Austral\EmailBundle\AustralEmailBundle::class => ['all' => true],
 ];
 ```
 
-Create the three entities of the application from the skeletons `src/Skeleton/Entity/EmailTemplate.php`, `EmailTemplateTranslate.php` and `EmailHistory.php` (`App\Entity\Austral\EmailBundle\`, tables `austral_email_template`, `austral_email_template_translate` and `austral_email_history`), then update the database schema:
+Without the recipe, copy the three entities of the application (`App\Entity\Austral\EmailBundle\`, tables `austral_email_template`, `austral_email_template_translate` and `austral_email_history`), and write `config/packages/austral_email.yaml` (see [Configuration](#configuration)):
+
+```bash
+mkdir -p src/Entity/Austral/EmailBundle
+cp vendor/austral/email-bundle/src/Skeleton/Entity/*.php src/Entity/Austral/EmailBundle/
+```
+
+Then update the database schema:
 
 ```bash
 php bin/console doctrine:migrations:diff
@@ -95,7 +105,9 @@ A disabled template is not sent: the history gets a line `disabled`. A template 
 
 ### Templates and variables
 
-A template has, by language, a sender, recipients, copies, blind copies, a reply-to address, a subject and an HTML content. Its content is written in the back office (type `wysiwyg`) or is a Twig template of the project (type `template`). A variable is written `%name%` (letters, digits, `_`, `.` and `-`) in the subject, the addresses and the content; the variables of `defaults.vars` are given to every email. An unknown variable is removed (kept as `%name%` in a preview).
+The key of a template is used by one template only: the form of the back office refuses a key already used, and the copy of a template gets a free key (`contact-2`) and is disabled. The database has no unique constraint: with two templates of the same key (created by the code, or before this check), no email of this key is sent, and an error is logged.
+
+A template has, by language, a sender, recipients, copies, blind copies, a reply-to address, a subject and an HTML content. Its content is written in the back office (type `wysiwyg`) or is a Twig template of the project (type `template`). A variable is written `%name%` (letters, digits, `_`, `.` and `-`) in the subject, the addresses and the content; the variables of `defaults.vars` are given to every email. An unknown variable is removed (kept as `%name%` in a preview). An encoded character of a URL (`%20`, `%C3%A9`, in UTF-8) is not a variable: `https://example.com/?q=apple%20pie%20recipe&name=%name%` has only the variable `name`.
 
 The variables are replaced once. The values given to `vars()` are text: escaped in the HTML content. The values are turned into strings when they are given: scalars, `Stringable`, dates (`Y-m-d H:i`), lists joined with `, `; a nested array is flattened with dots (`['user' => ['name' => 'A']]` gives `%user.name%`).
 
@@ -124,7 +136,7 @@ $this->emailSender->send(TemplateEmail::create('order')
 
 ### Secret variables
 
-A password, a token or a link of reset goes to `secretVars()`: text variables as `vars()`, never kept. The history keeps only their names (shown `•••` in its preview), and the email is always sent at once, never queued in Messenger. Such an email cannot be sent again from the history.
+A password, a token or a link of reset goes to `secretVars()`: text variables as `vars()`, never kept. The history keeps only their names (shown `•••` in its preview), and the email is always sent at once, never queued in Messenger, even when the project routes `Symfony\Component\Mailer\Messenger\SendEmailMessage` to a transport: it is given to the transport of the mailer (`mailer.transports`), with the events of the mailer. A decorator of the service `mailer` is not called for these emails. Their values are masked in the messages of errors (history, logger). Such an email cannot be sent again from the history.
 
 ```php
 $this->emailSender->send(TemplateEmail::create('password-reset')
@@ -149,6 +161,10 @@ class Contact extends Entity implements EmailVarsInterface
 ```
 
 The class and the id of the entity are kept by the history and the message of the worker: the entity is read again to send the email again.
+
+### Attached files
+
+`attach()` takes a path, or an `EmailAttachmentFile`. A file that does not exist or cannot be read when the email is sent is an error: the email is not sent, `send()` returns `false` (`true` when the email was queued) and the history and the logger have the name of the file. With a worker, the file must be readable by the worker until the email is sent.
 
 ### Asynchronous sending
 
@@ -175,13 +191,19 @@ framework:
 php bin/console messenger:consume async
 ```
 
-Without routing, the message is handled at once by the bus, in the request. The worker reads the template again: a template deleted or disabled since the email was queued is not sent (a line `error` or `disabled` in the history). The files attached must be readable by the worker. If the project also routes `Symfony\Component\Mailer\Messenger\SendEmailMessage` to a transport, the mailer queues the email too: the status `send` of the history means that the email was given to the mailer.
+Without routing, the message is handled at once by the bus, in the request. The worker reads the template again: a template deleted or disabled since the email was queued is not sent (a line `error` or `disabled` in the history). If the project also routes `Symfony\Component\Mailer\Messenger\SendEmailMessage` to a transport, the mailer queues the emails too (except those with secret variables): the status `send` of the history means that the email was given to the mailer, and its failures are not in the history.
+
+When the transport of the mailer fails (server stopped, connection cut, authentication, code 4xx), the error is written in the history, then Messenger tries the message again, as the `retry_strategy` of its transport says, and sends it to the `failure_transport` at the end. Each try adds a line to the history; its status is the one of the last try. The other errors are final, not tried again: template missing or disabled, address not valid, attached file missing, email refused by the SMTP server (code 5xx).
+
+A message received again (worker stopped before Messenger removes the message) is not sent a second time when the history says that its email is sent. This needs `history.enabled`. If the connection is cut after the server accepted the email but before its answer, nobody can know it: this email can be sent twice.
 
 ### History
 
 With `history.enabled`, each email is saved before it is sent or queued, with its template, its entity (class and id), its addresses, its subject, its content and its log: `create`, then `send`, `error` (with the message of the error) or `disabled`.
 
 With `history.anonymize` (the default), the history keeps neither the variables nor the rendered content: the texts of the template with their `%variables%` (no content for a Twig template). The addresses are masked in the back office (`j***@example.com`) and in the messages of errors, in the history and in the logger. An anonymized email cannot be sent again.
+
+An email that is not anonymized keeps its language: `EmailSender::resend($history)` sends it again in this language, or in the one given (`resend($history, 'fr')`). An older history without language is sent again in the language of the current request.
 
 ### Events
 
@@ -213,13 +235,14 @@ public function previewVars(EmailPreviewVarsEvent $event): void
 With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), the module **Email** (`email`) is added to the back office (`src/Bridge/Admin/`), nothing to configure:
 
 - **Email** (`email/template`): the templates, enabled or not, their form by language (addresses, subject, content written with the editor or path of a Twig template) with the variables found in their texts, and the actions:
-  - `preview` (GET): the email alone, in an iframe of the form or in a new tab, with the example values of `austral.email.preview_vars`;
-  - `send-email`: the page of the test (GET), a field by variable of the template, and the sending of the test (POST with the CSRF token of the admin), at once, even for a disabled template;
+  - `preview` (GET): the email alone, in an iframe of the form or in a new tab, with the example values of `austral.email.preview_vars`, in the language of the form;
+  - `send-email`: the page of the test (GET), a field by variable of the template, and the sending of the test (POST with the CSRF token of the admin), at once, even for a disabled template, in the language of the form it was opened from;
 - **History** (`email/history`): the emails sent, the last first (template, entity, status, date), and the actions:
   - `show` (GET): the page of an email, its addresses, its subject, its log and its preview;
   - `preview` (GET): the email alone, in the iframe of its page;
-  - `send-email` (POST with the CSRF token of the admin): sends the email again, with the template as it is now, its variables and its entity, but not its files; not for an anonymized email nor for an email with secret variables;
+  - `send-email` (POST with the CSRF token of the admin): sends the email again, in its language, with the template as it is now, its variables and its entity, but not its files; not for an anonymized email nor for an email with secret variables;
   - delete an email, delete all; no creation and no form;
+- the language of the preview and of the test of a template is the query parameter `language`: a language of `austral_admin.languages.content` or of a translation of the template, 404 otherwise; without it (list of the templates), the language of the interface;
 - the actions have their picto in the rows of the list and in the headband of the form of a template (`extendActions` in the long form of admin-bundle, in `src/Bridge/Admin/austral_admin.yaml`); the preview of a template opens in a new tab;
 - the checks of the configuration page: asynchronous sending, state of the worker, creation of the templates, history, anonymization, default sender.
 

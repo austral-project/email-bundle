@@ -48,12 +48,15 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\HttpKernel\Log\Logger;
+use Symfony\Component\Mailer\Messenger\SendEmailMessage;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\UX\TwigComponent\TwigComponentBundle;
 
 /**
  * Application of the functional tests of the bridge with admin-bundle: the admin on SQLite, with security-bundle
- * for the users, the modules of the emails and the test mailer of Symfony.
+ * for the users, the modules of the emails and the test mailer of Symfony. Two other environments:
+ * - "languages": the content of the admin is in French and in English;
+ * - "queue": the project routes the emails of the mailer (SendEmailMessage) to a transport of Messenger.
  */
 final class AdminKernel extends Kernel
 {
@@ -97,7 +100,7 @@ final class AdminKernel extends Kernel
    */
   public function getCacheDir(): string
   {
-    return sys_get_temp_dir().'/austral-email-admin-tests/cache';
+    return sys_get_temp_dir().'/austral-email-admin-tests/'.$this->environment.'/cache';
   }
 
   /**
@@ -105,7 +108,7 @@ final class AdminKernel extends Kernel
    */
   public function getLogDir(): string
   {
-    return sys_get_temp_dir().'/austral-email-admin-tests/logs';
+    return sys_get_temp_dir().'/austral-email-admin-tests/'.$this->environment.'/logs';
   }
 
   /**
@@ -172,6 +175,13 @@ final class AdminKernel extends Kernel
         // The emails sent are kept by the test mailer (assertEmailCount())
         'mailer' => ['dsn' => 'null://null'],
       ]);
+      if ('queue' === $this->environment)
+      {
+        $container->loadFromExtension('framework', ['messenger' => [
+          'transports' => ['async' => 'in-memory://'],
+          'routing' => [SendEmailMessage::class => 'async'],
+        ]]);
+      }
       $container->loadFromExtension('twig', ['strict_variables' => true]);
       $container->loadFromExtension('doctrine', [
         'dbal' => ['driver' => 'pdo_sqlite', 'path' => $this->getDatabasePath()],
@@ -217,7 +227,8 @@ final class AdminKernel extends Kernel
       ]);
       $container->loadFromExtension('twig_component', ['anonymous_template_directory' => 'components/']);
       // The build of the admin (austral_admin_styles(), austral_admin_scripts()): an entrypoints.json of test
-      $container->loadFromExtension('austral_admin', ['build' => __DIR__.'/build/entrypoints.json']);
+      $container->loadFromExtension('austral_admin', ['build' => __DIR__.'/build/entrypoints.json']
+        + ('languages' === $this->environment ? ['languages' => ['content' => ['fr', 'en']]] : []));
 
       // The example values of the preview of a template, given by the application
       $container->register(PreviewVarsListener::class, PreviewVarsListener::class)

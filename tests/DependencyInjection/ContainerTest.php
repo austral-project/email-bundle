@@ -46,6 +46,7 @@ use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Translation\IdentityTranslator;
@@ -70,6 +71,7 @@ final class ContainerTest extends TestCase
     'request_stack' => RequestStack::class,
     'twig' => Environment::class,
     'mailer' => MailerInterface::class,
+    'mailer.transports' => TransportInterface::class,
     ServicesStatusChecker::class => ServicesStatusChecker::class,
   ];
 
@@ -385,6 +387,7 @@ final class ContainerTest extends TestCase
     }
     if ($withAdmin)
     {
+      $container->setParameter('austral_admin.languages.content', ['fr', 'en']);
       $container->setDefinition('austral.admin.url_generator', new Definition(AdminUrlGenerator::class)->setSynthetic(true)->setPublic(true));
       $container->setDefinition('translator', new Definition(TranslatorInterface::class)->setSynthetic(true)->setPublic(true));
     }
@@ -418,6 +421,7 @@ final class ContainerTest extends TestCase
     $container->set('request_stack', $this->kit->requestStack);
     $container->set('twig', $this->kit->twig);
     $container->set('mailer', $this->kit->mailer);
+    $container->set('mailer.transports', $this->kit->transport);
     $container->set(ServicesStatusChecker::class, $this->kit->statusChecker);
     $container->set('logger', $this->kit->logger);
     if ($withBus)

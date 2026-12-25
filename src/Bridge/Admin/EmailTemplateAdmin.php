@@ -18,10 +18,12 @@ use Austral\AdminBundle\Event\AdminEvents;
 use Austral\AdminBundle\Event\FormAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
 use Austral\AdminBundle\Event\PageAdminEvent;
+use Austral\AdminBundle\Page\FormAction;
 use Austral\AdminBundle\Page\FormPage;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateTranslateInterface;
+use Austral\EmailBundle\EntityManager\EmailTemplateEntityManager;
 use Austral\EmailBundle\Event\EmailPreviewVarsEvent;
 use Austral\EmailBundle\Model\EmailAddress;
 use Austral\EmailBundle\Model\EmailVars;
@@ -39,9 +41,11 @@ use Austral\FormBundle\Mapper\FormMapper;
 use Austral\ListBundle\Column\DateColumn;
 use Austral\ListBundle\Column\SwitchColumn;
 use Austral\ListBundle\Column\ValueColumn;
+use Austral\ToolsBundle\AustralTools;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -58,8 +62,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *     come from the listeners of EmailPreviewVarsEvent;
  *   - send-email: GET, the page of the test (the variables of the template, the preview); POST + CSRF (checked by
  *     the admin), sends the email now with the variables given, even when the template is disabled.
- * A template without key gets its name as key when it is saved; the variables written in its texts are added to
- * its variables.
+ * Both are in the language of the query parameter "language" (LANGUAGE_PARAMETER), given by the form of a template.
+ * A template without key gets its name as key when it is saved; a key already used by another template is refused.
+ * The variables written in its texts are added to its variables.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -74,6 +79,11 @@ final class EmailTemplateAdmin extends Admin
    * Extra action: the page of the test (GET), the sending of the test (POST + CSRF).
    */
   public const string ACTION_SEND = 'send-email';
+
+  /**
+   * Query parameter of the language of the preview and of the test: a language of the content.
+   */
+  public const string LANGUAGE_PARAMETER = 'language';
 
   /**
    * Page of the test.
@@ -102,18 +112,22 @@ final class EmailTemplateAdmin extends Admin
   /**
    * EmailTemplateAdmin constructor
    *
-   * @param EmailSender              $sender
-   * @param EmailRenderer            $renderer
-   * @param AdminUrlGenerator        $urls
-   * @param EventDispatcherInterface $dispatcher dispatches EmailPreviewVarsEvent
-   * @param TranslatorInterface      $translator the message of a preview that cannot be rendered
+   * @param EmailSender                $sender
+   * @param EmailRenderer              $renderer
+   * @param EmailTemplateEntityManager $templates  the keys already used
+   * @param AdminUrlGenerator          $urls
+   * @param EventDispatcherInterface   $dispatcher dispatches EmailPreviewVarsEvent
+   * @param TranslatorInterface        $translator the message of a preview that cannot be rendered
+   * @param list<string>               $languages  austral_admin.languages.content
    */
   public function __construct(
     private readonly EmailSender $sender,
     private readonly EmailRenderer $renderer,
+    private readonly EmailTemplateEntityManager $templates,
     private readonly AdminUrlGenerator $urls,
     private readonly EventDispatcherInterface $dispatcher,
     private readonly TranslatorInterface $translator,
+    private readonly array $languages = [],
   ) {
   }
 
@@ -150,16 +164,29 @@ final class EmailTemplateAdmin extends Admin
     $template = $event->getObject();
     $template = $template instanceof EmailTemplateInterface ? $template : null;
     $this->addRightFieldset($event->getMapper(), $template);
-    $this->addGeneralFieldset($event->getMapper());
+    $this->addGeneralFieldset($event->getMapper(), $template);
     $this->addEmailsFieldset($event->getMapper());
     $this->addContentFieldset($event->getMapper(), $template);
-    // The preview of the template saved, in an iframe (action "preview")
+    if (null === $template || $event->isCreate())
+    {
+      return;
+    }
     $module = $event->getModule();
-    if (null !== $template && !$event->isCreate() && $module->isGranted(self::ACTION_PREVIEW))
+    $parameters = null !== $template->getLanguageCurrent() ? [self::LANGUAGE_PARAMETER => $template->getLanguageCurrent()] : [];
+    // The buttons of the headband, in the language of the form
+    foreach ($event->getMapper()->getActions() as $action)
+    {
+      if (\in_array($action->getName(), [self::ACTION_PREVIEW, self::ACTION_SEND], true))
+      {
+        $event->getMapper()->addAction(new FormAction($action->getName(), ['url' => $this->urls->object($module, $action->getName(), $template, $parameters)] + $action->getOptions()), -1);
+      }
+    }
+    // The preview of the template saved, in an iframe (action "preview")
+    if ($module->isGranted(self::ACTION_PREVIEW))
     {
       $event->getMapper()->addFieldset('preview', 'email.preview.title')
         ->add(TemplateField::create('preview', self::TEMPLATE_PREVIEW, [], [
-          'preview_url' => $this->urls->object($module, self::ACTION_PREVIEW, $template),
+          'preview_url' => $this->urls->object($module, self::ACTION_PREVIEW, $template, $parameters),
         ]));
     }
   }
@@ -182,7 +209,7 @@ final class EmailTemplateAdmin extends Admin
       throw new MethodNotAllowedHttpException(['GET'], 'The preview of an email is a GET.');
     }
     $template = $this->template($event);
-    $template->setCurrentLanguage($this->language($event));
+    $template->setCurrentLanguage($this->language($event, $template));
     $previewVars = $this->dispatcher->dispatch(new EmailPreviewVarsEvent($template), EmailPreviewVarsEvent::NAME);
     $vars = new EmailVars($previewVars->getVars(), $previewVars->getHtmlVars());
     try
@@ -214,7 +241,9 @@ final class EmailTemplateAdmin extends Admin
     $template = $this->template($event);
     $module = $event->getModule();
     $request = $event->getRequest();
-    $language = $this->language($event);
+    $language = $this->language($event, $template);
+    // The links of the page stay in the language asked
+    $parameters = $request->query->has(self::LANGUAGE_PARAMETER) ? [self::LANGUAGE_PARAMETER => $language] : [];
     $template->setCurrentLanguage($language);
 
     if ($request->isMethod('POST'))
@@ -225,19 +254,20 @@ final class EmailTemplateAdmin extends Admin
         ignoreDisabled: true,
       );
       FormPage::flash($request, $sent ? 'success' : 'error', $sent ? 'email.flash.sent' : 'email.flash.not_sent');
-      $event->setResponse(new RedirectResponse($this->urls->object($module, self::ACTION_SEND, $template)));
+      $event->setResponse(new RedirectResponse($this->urls->object($module, self::ACTION_SEND, $template, $parameters)));
 
       return;
     }
 
     $defaultVars = $this->renderer->getDefaultVars();
     $event->setTemplate(self::TEMPLATE_SEND)->addVars([
-      'template' => $template,
+      // Not "template": a variable of the layout, of http-bundle
+      'email_template' => $template,
       'vars' => array_values(array_filter($template->getVars(), static fn (string $name): bool => !\array_key_exists($name, $defaultVars))),
       'default_vars' => $defaultVars,
-      'send_url' => $this->urls->object($module, self::ACTION_SEND, $template),
-      'preview_url' => $module->isGranted(self::ACTION_PREVIEW) ? $this->urls->object($module, self::ACTION_PREVIEW, $template) : null,
-      'edit_url' => $module->isGranted('edit') ? $this->urls->object($module, 'edit', $template) : null,
+      'send_url' => $this->urls->object($module, self::ACTION_SEND, $template, $parameters),
+      'preview_url' => $module->isGranted(self::ACTION_PREVIEW) ? $this->urls->object($module, self::ACTION_PREVIEW, $template, $parameters) : null,
+      'edit_url' => $module->isGranted('edit') ? $this->urls->object([] !== $parameters && \in_array($language, $this->languages, true) ? $module->withLanguage($language) : $module, 'edit', $template) : null,
       'list_url' => $this->urls->module($module),
     ]);
   }
@@ -299,16 +329,33 @@ final class EmailTemplateAdmin extends Admin
 
   /**
    * addGeneralFieldset
+   * The name and the key. A key is used by one template only: the key checked is the one that is saved, made from the
+   * text typed, else from the name (formSaveBefore()).
    *
-   * @param FormMapper $mapper
+   * @param FormMapper                  $mapper
+   * @param EmailTemplateInterface|null $template
    *
    * @return void
    */
-  private function addGeneralFieldset(FormMapper $mapper): void
+  private function addGeneralFieldset(FormMapper $mapper, ?EmailTemplateInterface $template): void
   {
+    $templates = $this->templates;
     $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add(TextField::create('name', ['required' => true]))
-      ->add(TextField::create('keyname', ['auto_constraints' => false, 'form_options' => ['empty_data' => '']]));
+      ->add(TextField::create('keyname', [
+        'auto_constraints' => false,
+        'form_options' => ['empty_data' => ''],
+        'constraints' => [
+          new Callback(static function (mixed $value, ExecutionContextInterface $context) use ($templates, $template): void {
+            // The form is mapped before the validation: the template has the key and the name typed
+            $keyname = $template?->getKeyname() ?: AustralTools::generatorKey((string) $template?->getName());
+            if ('' !== $keyname && $templates->isKeynameUsed($keyname, $template?->getId()))
+            {
+              $context->buildViolation('email.keyname.used')->setParameter('{{ keyname }}', $keyname)->addViolation();
+            }
+          }),
+        ],
+      ]));
   }
 
   /**
@@ -490,15 +537,29 @@ final class EmailTemplateAdmin extends Admin
 
   /**
    * language
-   * The language of the content of the module, else the language of the request.
+   * The language of the query parameter LANGUAGE_PARAMETER: a language of the content of the admin or of a
+   * translation of the template. Without it, the language of the request.
    *
-   * @param PageAdminEvent $event
+   * @param PageAdminEvent         $event
+   * @param EmailTemplateInterface $template
    *
    * @return string
+   *
+   * @throws NotFoundHttpException when the language is not allowed
    */
-  private function language(PageAdminEvent $event): string
+  private function language(PageAdminEvent $event, EmailTemplateInterface $template): string
   {
-    return $event->getModule()->getLanguage() ?? $event->getRequest()->getLocale();
+    $language = $event->getRequest()->query->all()[self::LANGUAGE_PARAMETER] ?? null;
+    if (null === $language)
+    {
+      return $event->getRequest()->getLocale();
+    }
+    if (!\is_string($language) || !\in_array($language, [...$this->languages, ...$template->getLanguages()], true))
+    {
+      throw new NotFoundHttpException('The language of the email is not a language of the content.');
+    }
+
+    return $language;
   }
 
   /**

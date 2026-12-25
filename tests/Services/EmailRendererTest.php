@@ -83,6 +83,44 @@ final class EmailRendererTest extends TestCase
     self::assertSame('<p>%name%</p>', $preview->html);
   }
 
+  /**
+   * @return iterable<string, array{string, string}>
+   */
+  public static function encodedTexts(): iterable
+  {
+    yield 'spaces' => ['https://austral.dev/?q=tarte%20aux%20pommes&n=%name%', 'https://austral.dev/?q=tarte%20aux%20pommes&n=Ada'];
+    yield 'accents' => ['/caf%C3%A9%20cr%c3%a8me/%E2%82%AC/%F0%9F%98%80%', '/caf%C3%A9%20cr%c3%a8me/%E2%82%AC/%F0%9F%98%80%'];
+    yield 'variable after' => ['%20%name%', '%20Ada'];
+    yield 'variable before' => ['%name%%20', 'Ada%20'];
+    yield 'variable between' => ['%C3%A9%name%%C3%A9', '%C3%A9Ada%C3%A9'];
+    yield 'text then variable' => ['%20x%name%', '%20xAda'];
+    yield 'variables that start with hexadecimal letters' => ['%date%-%20%date%-%address%-%facture%', '01/02-%2001/02--'];
+    yield 'known variable that starts as an encoded character' => ['%3d_model%', 'Cube'];
+    yield 'percent' => ['100%25 - 50%', '100%25 - 50%'];
+  }
+
+  #[DataProvider('encodedTexts')]
+  public function testAnEncodedCharacterIsNotAVariable(string $text, string $expected): void
+  {
+    $content = $this->kit->renderer->render(new EmailContent(subject: $text, html: $text), new EmailVars(['name' => 'Ada', 'date' => '01/02', '3d_model' => 'Cube']));
+
+    self::assertSame($expected, $content->subject);
+    self::assertSame($expected, $content->html);
+  }
+
+  public function testTheEncodedCharactersAreNotVariablesOfTheTemplate(): void
+  {
+    $template = $this->kit->template('contact', ['fr' => ['ContentEmail' => '<a href="/tarte%20aux%20pommes?a=%C3%A9%20%name%">%date%</a>']]);
+
+    self::assertSame(['name', 'date', 'email'], $this->kit->renderer->detectVars($template));
+  }
+
+  public function testTheSecretValuesOfATextAreMasked(): void
+  {
+    self::assertSame('a ••• b ••• c ••• d •••', EmailRenderer::maskSecrets('a x<y> b x&lt;y&gt; c x%3Cy%3E d x<y>z', ['short' => 'x<y>', 'long' => 'x<y>z', 'empty' => ' ']));
+    self::assertSame('kept', EmailRenderer::maskSecrets('kept', []));
+  }
+
   public function testTheVariablesAreEscapedInTheHtmlOnly(): void
   {
     $content = $this->kit->renderer->render(

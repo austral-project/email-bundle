@@ -38,6 +38,7 @@ services:
       $entityManager:         '@doctrine.orm.entity_manager'
       $anonymize:             '%austral_email.history.anonymize%'
       $logger:                '@?logger'
+      $transport:             '@mailer.transports'
 
 ##### API of the bundle: EmailSender::send(TemplateEmail), public alias austral.email.sender
   Austral\EmailBundle\Services\EmailSender:

@@ -28,7 +28,7 @@ use Twig\Environment;
  *
  * Builds the texts of an email from its template (content()), then replaces their variables (render()), in one pass:
  * - a variable is written %name% (letters, digits, "_", "." and "-"); the variables of austral_email.defaults.vars
- *   are given to every email;
+ *   are given to every email; an encoded character of a URL (%20, %C3%A9) is not a variable;
  * - the text variables (vars, secretVars) are replaced in the subject, the addresses and the HTML content, escaped
  *   there; the HTML variables (htmlVars) in the HTML content only, never escaped;
  * - the HTML of a template of type "template" is the output of its Twig template (variables "vars" and "html_vars"):
@@ -44,6 +44,12 @@ final class EmailRenderer
    * A variable in a text: %name%.
    */
   public const string VAR_PATTERN = '/%([A-Za-z0-9_][A-Za-z0-9_.\-]*)%/';
+
+  /**
+   * An encoded character of a URL at the beginning of a text: %20, %C3%A9 (UTF-8). The letters of a character of
+   * several bytes are read only with all its bytes: "%date%" is not one.
+   */
+  private const string ENCODED_PATTERN = '/^(?:%[0-7][0-9A-F]|%(?:C[2-9A-F]|D[0-9A-F])%[89AB][0-9A-F]|%E[0-9A-F](?:%[89AB][0-9A-F]){2}|%F[0-4](?:%[89AB][0-9A-F]){3})/i';
 
   /**
    * A name of variable.
@@ -184,8 +190,8 @@ final class EmailRenderer
 
   /**
    * detectVars
-   * The names of the variables written in the texts of the translations of a template, the default variables
-   * left out.
+   * The names of the variables written in the texts of the translations of a template, the default variables and
+   * the encoded characters of the URLs left out.
    *
    * @param EmailTemplateInterface $template
    *
@@ -211,10 +217,11 @@ final class EmailRenderer
       ];
       foreach ($texts as $text)
       {
-        if (null !== $text && preg_match_all(self::VAR_PATTERN, $text, $matches))
-        {
-          array_push($names, ...$matches[1]);
-        }
+        $this->replaceNames((string) $text, $this->defaultVars, static function (string $name) use (&$names): string {
+          $names[] = $name;
+
+          return '';
+        });
       }
     }
 
@@ -333,6 +340,33 @@ final class EmailRenderer
   }
 
   /**
+   * maskSecrets
+   * The values of the secret variables of a text replaced by EmailVars::SECRET_MASK, as they are given, trimmed,
+   * escaped (HTML) or encoded (URL), e.g. the message of an error.
+   *
+   * @param string                $text
+   * @param array<string, string> $secretVars
+   *
+   * @return string
+   */
+  public static function maskSecrets(string $text, array $secretVars): string
+  {
+    $masks = [];
+    foreach ($secretVars as $value)
+    {
+      foreach ([$value, trim($value), htmlspecialchars($value, \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8'), rawurlencode($value), urlencode($value)] as $written)
+      {
+        if ('' !== trim($written))
+        {
+          $masks[$written] = EmailVars::SECRET_MASK;
+        }
+      }
+    }
+
+    return strtr($text, $masks);
+  }
+
+  /**
    * hasAllowedPrefix
    *
    * @param string $path
@@ -371,17 +405,50 @@ final class EmailRenderer
       return $text;
     }
 
-    return preg_replace_callback(self::VAR_PATTERN, static function (array $match) use ($vars, $keepUnknown, $htmlVars): string {
-      if (null !== $htmlVars && \array_key_exists($match[1], $htmlVars))
+    return $this->replaceNames($text, $vars + ($htmlVars ?? []), static function (string $name) use ($vars, $keepUnknown, $htmlVars): string {
+      if (null !== $htmlVars && \array_key_exists($name, $htmlVars))
       {
-        return $htmlVars[$match[1]];
+        return $htmlVars[$name];
       }
-      if (!\array_key_exists($match[1], $vars))
+      if (!\array_key_exists($name, $vars))
       {
-        return $keepUnknown ? $match[0] : '';
+        return $keepUnknown ? "%{$name}%" : '';
       }
 
-      return null !== $htmlVars ? htmlspecialchars($vars[$match[1]], \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8') : $vars[$match[1]];
-    }, $text);
+      return null !== $htmlVars ? htmlspecialchars($vars[$name], \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8') : $vars[$name];
+    });
+  }
+
+  /**
+   * replaceNames
+   * Replaces each %name% of a text, once. An encoded character of a URL (ENCODED_PATTERN) is kept, and the text is
+   * read again right after it ("%20%name%" has the variable "name"), unless the name is a known variable.
+   *
+   * @param string                   $text
+   * @param array<array-key, mixed>  $known   by name
+   * @param \Closure(string): string $replace gives the text written instead of a variable, from its name
+   *
+   * @return string
+   */
+  private function replaceNames(string $text, array $known, \Closure $replace): string
+  {
+    $result = '';
+    $offset = 0;
+    while (1 === preg_match(self::VAR_PATTERN, $text, $match, \PREG_OFFSET_CAPTURE, $offset))
+    {
+      [$variable, $position] = $match[0];
+      $name = $match[1][0];
+      $result .= substr($text, $offset, $position - $offset);
+      if (!\array_key_exists($name, $known) && 1 === preg_match(self::ENCODED_PATTERN, substr($text, $position, 12), $encoded))
+      {
+        $result .= $encoded[0];
+        $offset = $position + \strlen($encoded[0]);
+        continue;
+      }
+      $result .= $replace($name);
+      $offset = $position + \strlen($variable);
+    }
+
+    return $result.substr($text, $offset);
   }
 }

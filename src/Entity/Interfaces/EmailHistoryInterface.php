@@ -73,6 +73,11 @@ interface EmailHistoryInterface extends EntityInterface
   public const string HTML_RENDERED_KEY = '@rendered';
 
   /**
+   * Key of the language of the email in the JSON column "vars".
+   */
+  public const string LANGUAGE_KEY = '@language';
+
+  /**
    * getEmailTemplateKeyname
    *
    * @return string|null
@@ -347,4 +352,27 @@ interface EmailHistoryInterface extends EntityInterface
    * @return $this
    */
   public function setHtmlRendered(bool $htmlRendered): static;
+
+  /**
+   * getLanguage
+   *
+   * @return string|null the language of the email, null when it is not kept (anonymized, or an old history)
+   */
+  public function getLanguage(): ?string;
+
+  /**
+   * setLanguage
+   *
+   * @param string|null $language
+   *
+   * @return $this
+   */
+  public function setLanguage(?string $language): static;
+
+  /**
+   * getSentCount
+   *
+   * @return int the number of steps STATUS_SEND: more than one when the email was sent again
+   */
+  public function getSentCount(): int;
 }

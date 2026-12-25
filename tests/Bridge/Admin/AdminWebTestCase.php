@@ -43,6 +43,11 @@ abstract class AdminWebTestCase extends WebTestCase
   protected const string HISTORY = '/austral-admin/email/history';
 
   /**
+   * Environment of AdminKernel.
+   */
+  protected const string ENVIRONMENT = 'test';
+
+  /**
    * @var KernelBrowser
    */
   protected KernelBrowser $client;
@@ -52,7 +57,7 @@ abstract class AdminWebTestCase extends WebTestCase
    */
   protected static function createKernel(array $options = []): KernelInterface
   {
-    return new AdminKernel('test', false);
+    return new AdminKernel(static::ENVIRONMENT, false);
   }
 
   /**

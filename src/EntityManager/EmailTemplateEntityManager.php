@@ -13,7 +13,9 @@ declare(strict_types=1);
 
 namespace Austral\EmailBundle\EntityManager;
 
+use Austral\Contracts\Entity\EntityInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateInterface;
+use Austral\EmailBundle\Model\TemplateEmail;
 use Austral\EmailBundle\Repository\EmailTemplateRepository;
 use Austral\EntityBundle\EntityManager\EntityManager;
 use Doctrine\ORM\EntityManagerInterface as DoctrineEntityManagerInterface;
@@ -110,5 +112,56 @@ class EmailTemplateEntityManager extends EntityManager
   public function retrieveByKeyname(string $keyname, ?\Closure $closure = null): ?EmailTemplateInterface
   {
     return $this->getRepository()?->retrieveByKeyname($keyname, $closure);
+  }
+
+  /**
+   * isKeynameUsed
+   *
+   * @param string      $keyname  the key, already turned into a key
+   * @param string|null $exceptId id of a template left out: the one being edited
+   *
+   * @return bool
+   */
+  public function isKeynameUsed(string $keyname, ?string $exceptId = null): bool
+  {
+    return $this->getRepository()?->isKeynameUsed($keyname, $exceptId) ?? false;
+  }
+
+  /**
+   * duplicate
+   * The copy of a template is disabled and gets a free key (a key is used by one template only): the key of the
+   * template followed by "-2", "-3"...
+   *
+   * @param EntityInterface<object> $sourceObject
+   *
+   * @return EntityInterface<object>
+   */
+  public function duplicate(EntityInterface $sourceObject): EntityInterface
+  {
+    $copy = parent::duplicate($sourceObject);
+    if ($copy instanceof EmailTemplateInterface)
+    {
+      $copy->setKeyname($this->freeKeyname((string) $copy->getKeyname()))->setIsEnabled(false);
+    }
+
+    return $copy;
+  }
+
+  /**
+   * freeKeyname
+   *
+   * @param string $keyname
+   *
+   * @return string the key given when no template has it, else the first free one: "key-2", "key-3"...
+   */
+  private function freeKeyname(string $keyname): string
+  {
+    $free = $keyname;
+    for ($number = 2; '' !== $keyname && $this->isKeynameUsed($free); ++$number)
+    {
+      $free = substr($keyname, 0, TemplateEmail::KEYNAME_MAX_LENGTH - \strlen("-{$number}"))."-{$number}";
+    }
+
+    return $free;
   }
 }

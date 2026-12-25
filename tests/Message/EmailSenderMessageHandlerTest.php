@@ -20,6 +20,7 @@ use Austral\EmailBundle\Tests\Fixtures\EmailKit;
 use Austral\EmailBundle\Tests\Fixtures\Entity\Contact;
 use Austral\EmailBundle\Tests\Fixtures\FakeBus;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Mailer\Exception\TransportException;
 
 /**
  * EmailSenderMessageHandler: the email queued by EmailSender, sent by the worker.
@@ -115,6 +116,67 @@ final class EmailSenderMessageHandlerTest extends TestCase
     $history = $this->kit->history();
     self::assertSame(EmailHistoryInterface::STATUS_ERROR, $history->getStatus());
     self::assertSame(EmailHistoryInterface::MESSAGE_TEMPLATE_MISSING, $history->getLogs()[1]['message']);
+  }
+
+  public function testAFailureOfTheTransportIsTriedAgainAndTheHistoryKeepsEachTry(): void
+  {
+    $this->kit->template();
+    $this->queue(TemplateEmail::create('contact')->vars(['email' => 'ada@austral.dev']));
+    $this->kit->mailer->fail = true;
+
+    try
+    {
+      ($this->kit->handler())($this->message());
+      self::fail('Messenger does not see the failure.');
+    }
+    catch (TransportException $exception)
+    {
+      self::assertSame('The SMTP server does not answer.', $exception->getMessage());
+    }
+    $this->kit->clear();
+    self::assertSame(EmailHistoryInterface::STATUS_ERROR, $this->kit->history()->getStatus());
+
+    $this->kit->mailer->fail = false;
+    ($this->kit->handler())($this->message());
+
+    $this->kit->clear();
+    self::assertCount(1, $this->kit->mailer->sent);
+    self::assertSame(EmailHistoryInterface::STATUS_SEND, $this->kit->history()->getStatus());
+    self::assertSame([EmailHistoryInterface::STATUS_CREATE, EmailHistoryInterface::STATUS_ERROR, EmailHistoryInterface::STATUS_SEND], EmailKit::statuses($this->kit->history()));
+  }
+
+  public function testAMessageReceivedAgainIsNotSentTwice(): void
+  {
+    $this->kit->template();
+    $this->queue(TemplateEmail::create('contact')->vars(['email' => 'ada@austral.dev']));
+
+    ($this->kit->handler())($this->message());
+    $this->kit->clear();
+    ($this->kit->handler())($this->message());
+
+    self::assertCount(1, $this->kit->mailer->sent);
+    self::assertSame(1, $this->kit->history()->getSentCount());
+
+    // Sent again from the history: another message, sent once too
+    $this->bus->messages = [];
+    self::assertTrue($this->kit->sender(async: true, bus: $this->bus)->resend($this->kit->history()));
+    ($this->kit->handler())($this->message());
+    $this->kit->clear();
+    ($this->kit->handler())($this->message());
+    self::assertCount(2, $this->kit->mailer->sent);
+  }
+
+  public function testAnAttachedFileThatCannotBeReadIsAFinalError(): void
+  {
+    $this->kit->template();
+    $this->queue(TemplateEmail::create('contact')->vars(['email' => 'ada@austral.dev'])->attach('/missing.pdf'));
+
+    ($this->kit->handler())($this->message());
+    ($this->kit->handler())(new EmailSenderMessage('contact', 'fr', vars: ['email' => 'ada@austral.dev'], attachments: [['path' => '', 'name' => '', 'mimeType' => null]]));
+
+    self::assertSame([], $this->kit->mailer->sent);
+    $this->kit->clear();
+    self::assertSame('The attached file "missing.pdf" does not exist or cannot be read.', $this->kit->history()->getLogs()[1]['message']);
   }
 
   public function testAMessageWithoutHistoryIsSent(): void

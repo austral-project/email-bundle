@@ -21,6 +21,7 @@ use Austral\EmailBundle\Model\EmailJob;
 use Austral\EmailBundle\Model\EmailVars;
 use Austral\EmailBundle\Services\EmailDelivery;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Mailer\Exception\TransportException;
 
 /**
  * Austral Email Sender Message Handler.
@@ -29,6 +30,10 @@ use Psr\Log\LoggerInterface;
  * it and writes its log. A template deleted or disabled since the email was queued stops it (a line in the history,
  * the logger when there is no history), unless the email ignores a disabled template (test of the back office,
  * resending). Service tagged messenger.message_handler.
+ *
+ * A failure of the transport is thrown once it is written in the history: Messenger tries the message again
+ * (retry_strategy, failure_transport of the project). The other errors are final: the message is done. A message
+ * received again whose email is already sent, as its history says, is not sent a second time.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -56,10 +61,18 @@ final class EmailSenderMessageHandler
    * @param EmailSenderMessage $message
    *
    * @return void
+   *
+   * @throws TransportException when the transport fails (EmailDelivery::deliver()): Messenger tries again
    */
   public function __invoke(EmailSenderMessage $message): void
   {
     $history = null !== $message->getEmailHistoryId() ? $this->histories->retrieveHistoryById($message->getEmailHistoryId()) : null;
+    if (null !== $history && $history->getSentCount() > $message->getSentCount())
+    {
+      $this->logger?->info('The queued email "{keyname}" is already sent.', ['keyname' => $message->getEmailTemplateKeyname()]);
+
+      return;
+    }
     $template = $this->templates->retrieveByKeyname($message->getEmailTemplateKeyname());
     if (null === $template)
     {
@@ -75,9 +88,18 @@ final class EmailSenderMessageHandler
     }
 
     $attachments = [];
-    foreach ($message->getAttachments() as $attachment)
+    try
     {
-      $attachments[] = EmailAttachmentFile::fromArray($attachment);
+      foreach ($message->getAttachments() as $attachment)
+      {
+        $attachments[] = EmailAttachmentFile::fromArray($attachment);
+      }
+    }
+    catch (\InvalidArgumentException $exception)
+    {
+      $this->stop($message, $history, EmailHistoryInterface::STATUS_ERROR, $exception->getMessage());
+
+      return;
     }
     $this->delivery->deliver(new EmailJob(
       $template,
@@ -87,7 +109,7 @@ final class EmailSenderMessageHandler
       $attachments,
       $history,
       $message->isIgnoreDisabled(),
-    ));
+    ), true);
   }
 
   /**
@@ -97,7 +119,8 @@ final class EmailSenderMessageHandler
    * @param EmailSenderMessage         $message
    * @param EmailHistoryInterface|null $history
    * @param string                     $status  one of the EmailHistoryInterface::STATUS_ constants
-   * @param string                     $reason  one of the EmailHistoryInterface::MESSAGE_ constants
+   * @param string                     $reason  one of the EmailHistoryInterface::MESSAGE_ constants, or the message of
+   *                                            an error
    *
    * @return void
    */

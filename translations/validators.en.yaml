@@ -1,5 +1,7 @@
 # Messages of the constraints of email-bundle (domain validators).
 email:
+  keyname:
+    used:                                       'The key "{{ keyname }}" is already the one of another template.'
   template_path:
     empty:                                      A template of type "Twig template" needs the path of its Twig template.
     length:                                     The path of the Twig template has at most 255 characters.

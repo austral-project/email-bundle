@@ -5,9 +5,11 @@ services:
     arguments:
       $sender:                '@Austral\EmailBundle\Services\EmailSender'
       $renderer:              '@Austral\EmailBundle\Services\EmailRenderer'
+      $templates:             '@Austral\EmailBundle\EntityManager\EmailTemplateEntityManager'
       $urls:                  '@austral.admin.url_generator'
       $dispatcher:            '@event_dispatcher'
       $translator:            '@translator'
+      $languages:             '%austral_admin.languages.content%'
     tags:
       - { name: austral.admin }
 

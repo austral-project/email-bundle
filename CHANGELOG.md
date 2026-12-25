@@ -30,12 +30,26 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 - Admin, list of the history: the statuses have a color (`EmailHistoryAdmin::statusChoices()`, `status` of a choice of `ChoicesColumn` of list-bundle, rendered by `Austral:SelectStatus` of design-bundle): created `info`, sent `success`, error `error`, disabled `neutral`.
 - Roles `ROLE_EMAIL_TEMPLATE_PREVIEW`, `ROLE_EMAIL_TEMPLATE_SEND_EMAIL`, `ROLE_EMAIL_HISTORY_SHOW`, `ROLE_EMAIL_HISTORY_PREVIEW`, `ROLE_EMAIL_HISTORY_SEND_EMAIL`.
 - Content of a template written in the back office: `WysiwygField` of form-bundle; its option `tagStyles` allows a short list of inline styles in addition to the defaults of the editor (color, background, alignment, size and weight of the font, margins and indents).
+- Key of a template: a key already used by another template is refused by the form of the back office (`email.keyname.used`, domain `validators`); `EmailTemplateRepository::isKeynameUsed()`, `EmailTemplateEntityManager::isKeynameUsed()`.
+- Asynchronous sending: a failure of the transport of the mailer is given to Messenger, which tries again (`retry_strategy`, `failure_transport`); `EmailDelivery::deliver()` has an argument `$retry`; `EmailSenderMessage::getSentCount()`: a message received again is not sent a second time.
+- Language of an email kept by the history (reserved key `@language` of the column `vars`, no migration), not when it is anonymized: `EmailHistoryInterface::getLanguage()`, `setLanguage()`.
+- `EmailHistoryInterface::getSentCount()`; `EmailRenderer::maskSecrets()`.
+- Preview and test of a template: query parameter `language` (a language of the content of the admin or of a translation of the template, else 404).
+- Translations `choices.status.yes` / `choices.status.no` (domain `austral`).
 - Translations `validators.en.yaml` / `validators.fr.yaml` (Twig template of a template).
 - Structure recommended by Symfony: `src/`, `config/`, `templates/` and `translations/` at the root of the package.
 - Tests.
 
 ### Changed
 
+- **BREAKING** An attached file that does not exist or cannot be read is an error: the email is not sent (status `error`); it was sent without the file.
+- **BREAKING** The copy of a template (`EmailTemplateEntityManager::duplicate()`, action `duplicate` of the back office) is disabled and gets a free key (`contact-2`).
+- **BREAKING** `EmailSender::resend()` without language sends the email again in its own language, kept by the history (the language of the current request only for an older history).
+- **BREAKING** `EmailHistoryInterface` has `getLanguage()`, `setLanguage()` and `getSentCount()`: to add to an implementation that does not extend `Entity\EmailHistory`.
+- **BREAKING** `EmailSenderMessageHandler` throws a `TransportException` of symfony/mailer when the transport fails (the message was done, the email lost). An email whose message is handled at once by the bus (not routed) is no longer tried twice, and `send()` returns `false`.
+- **BREAKING** An email with secret variables is given to `mailer.transports`, no longer to `mailer`: `EmailDelivery` has a last argument `$transport`. A decorator of `mailer` is not called for these emails.
+- **BREAKING** `EmailTemplateAdmin`: arguments `$templates` and `$languages`.
+- **BREAKING** Template `email-send/email-send.html.twig`: the variable `template` is named `email_template`.
 - Admin: `isEnabled` of an email template is a `SwitcherField` of form-bundle instead of a `ChoiceField` with `direction` `vertical` (removed from form-bundle): same choices, colors and rendering
 - `EmailTemplateAdmin`: the editor of `contentEmail` has no variables of the other bundles (`wysiwyg_options.variables: false`, form-bundle): the configuration variables of website-bundle are not replaced in an email.
 - Pages of a sent email and of the sending of a template: the back button to the list is in the place of the picto of the headband (`backUrl` of `Austral:Headband`, design-bundle), no longer in its actions
@@ -68,6 +82,11 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- Translations `roles.preview` and `roles.send-email` (en, fr), missing in the permissions of a group.
+- The value of a secret variable is no longer written in a queue when the project routes `SendEmailMessage` of symfony/mailer to a transport, nor in the message of an error (history, logger).
+- An encoded character of a URL (`%20`, `%C3%A9`) is no longer read as a variable: `apple%20pie%20recipe` was sent without `%20pie%`.
+- The preview and the test of a template are in the language of the form, no longer in the language of the interface.
+- The title of the page of the test is the name of the template (it was `default`, a variable of http-bundle).
 - The closure given to `EmailTemplateRepository::retrieveByKeyname()` is called directly, as in entity-bundle: a `static` closure is no longer ignored, and `$this` is the object that writes it.
 - A value written by a visitor is no longer read as a variable (variables replaced once) nor inserted as HTML (escaped).
 - The preview of an email is no longer a public route: it is an action of the back office, with the rights of the module, in a sandboxed iframe.

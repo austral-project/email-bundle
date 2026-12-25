@@ -39,7 +39,7 @@ abstract class EmailHistory extends Entity implements EmailHistoryInterface
   /**
    * Keys of the column "vars" that are not variables.
    */
-  private const array RESERVED_KEYS = [self::HTML_VARS_KEY, self::SECRET_VARS_KEY, self::HTML_RENDERED_KEY];
+  private const array RESERVED_KEYS = [self::HTML_VARS_KEY, self::SECRET_VARS_KEY, self::HTML_RENDERED_KEY, self::LANGUAGE_KEY];
 
   /**
    * @var string
@@ -130,7 +130,7 @@ abstract class EmailHistory extends Entity implements EmailHistoryInterface
 
   /**
    * The variables, by name, and under the reserved keys the HTML variables (HTML_VARS_KEY), the names of the secret
-   * variables (SECRET_VARS_KEY) and the flag of a final HTML (HTML_RENDERED_KEY).
+   * variables (SECRET_VARS_KEY), the flag of a final HTML (HTML_RENDERED_KEY) and the language (LANGUAGE_KEY).
    *
    * @var array<array-key, mixed>|null
    */
@@ -491,6 +491,32 @@ abstract class EmailHistory extends Entity implements EmailHistoryInterface
   public function setHtmlRendered(bool $htmlRendered): static
   {
     return $this->setReserved(self::HTML_RENDERED_KEY, $htmlRendered ?: null);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getLanguage(): ?string
+  {
+    $language = $this->vars[self::LANGUAGE_KEY] ?? null;
+
+    return \is_string($language) && '' !== $language ? $language : null;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function setLanguage(?string $language): static
+  {
+    return $this->setReserved(self::LANGUAGE_KEY, $language);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getSentCount(): int
+  {
+    return \count(array_filter($this->getLogs(), static fn (array $log): bool => self::STATUS_SEND === $log['status']));
   }
 
   /**

@@ -21,7 +21,11 @@ use Austral\EmailBundle\Model\EmailContent;
 use Austral\EmailBundle\Model\EmailJob;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Email;
 
 /**
@@ -29,7 +33,12 @@ use Symfony\Component\Mime\Email;
  *
  * Renders an email from its template and sends it with the mailer, now: called by EmailSender (synchronous email)
  * and by EmailSenderMessageHandler (email of the worker). The result is written in the log of the history: "send",
- * or "error" with the message of the exception (its addresses masked when the history is anonymized). Without state.
+ * or "error" with the message of the exception (the values of the secret variables masked, and its addresses when
+ * the history is anonymized). Without state.
+ *
+ * An email with secret variables is given to the transport of the mailer, not to the mailer: the mailer would write
+ * its content in a queue when the project routes SendEmailMessage of symfony/mailer to a transport of Messenger. The
+ * transport dispatches the events of the mailer (MessageEvent, SentMessageEvent, FailedMessageEvent).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -45,6 +54,8 @@ final class EmailDelivery
    * @param bool                      $anonymize     austral_email.history.anonymize: the addresses of the messages of
    *                                                 the errors are masked (history and logger)
    * @param LoggerInterface|null      $logger
+   * @param TransportInterface|null   $transport     mailer.transports: sends the emails with secret variables, that
+   *                                                 are not sent without it
    */
   public function __construct(
     private readonly MailerInterface $mailer,
@@ -53,34 +64,54 @@ final class EmailDelivery
     private readonly EntityManagerInterface $entityManager,
     private readonly bool $anonymize = true,
     private readonly ?LoggerInterface $logger = null,
+    private readonly ?TransportInterface $transport = null,
   ) {
   }
 
   /**
    * deliver
    * Renders and sends an email. An error (rendering, address, transport) does not stop the caller: it is logged
-   * and written in the history.
+   * and written in the history. With $retry (worker), a failure of the transport is thrown then, to be tried again.
    *
    * @param EmailJob $job
+   * @param bool     $retry throws a failure of the transport that another try can solve (isTemporary())
    *
    * @return bool true when the email is sent
+   *
+   * @throws TransportException with $retry, when the transport fails: only the message written in the history
+   *                            (masked), not the original exception (addresses, exchanges with the server)
    */
-  public function deliver(EmailJob $job): bool
+  public function deliver(EmailJob $job, bool $retry = false): bool
   {
     $template = $job->template;
     $template->setCurrentLanguage($job->language);
     $status = EmailHistoryInterface::STATUS_SEND;
     $message = null;
+    $temporary = false;
     try
     {
       $vars = $job->vars->withVars(EmailRenderer::objectVars($job->object));
       $content = $this->renderer->render($this->renderer->content($template, $vars), $vars, $template->getKeyname());
-      $this->mailer->send($this->createEmail($content, $job->attachments));
+      $email = $this->createEmail($content, $job->attachments);
+      if ([] === $job->vars->secretVars)
+      {
+        $this->mailer->send($email);
+      }
+      elseif (null !== $this->transport)
+      {
+        $this->transport->send($email);
+      }
+      else
+      {
+        throw new \LogicException('An email with secret variables needs the transport of the mailer.');
+      }
     }
     catch (\Throwable $exception)
     {
       $status = EmailHistoryInterface::STATUS_ERROR;
-      $message = $this->anonymize || $job->history?->getAnonymize() ? EmailRenderer::maskAddresses($exception->getMessage()) : $exception->getMessage();
+      $message = EmailRenderer::maskSecrets($exception->getMessage(), $job->vars->secretVars);
+      $message = $this->anonymize || $job->history?->getAnonymize() ? EmailRenderer::maskAddresses($message) : $message;
+      $temporary = $this->isTemporary($exception);
       $this->logger?->error('The email "{keyname}" is not sent ({class}): {message}', [
         'keyname' => $template->getKeyname(),
         'class' => $exception::class,
@@ -100,6 +131,11 @@ final class EmailDelivery
           'class' => $exception::class,
         ]);
       }
+    }
+
+    if ($retry && $temporary)
+    {
+      throw new TransportException((string) $message);
     }
 
     return EmailHistoryInterface::STATUS_SEND === $status;
@@ -133,14 +169,29 @@ final class EmailDelivery
   }
 
   /**
+   * isTemporary
+   * Another try can send the email: the transport fails (server stopped, connection cut, authentication...). Not the
+   * errors of the email itself (template, address, file), nor an email refused by the SMTP server (code 5xx).
+   *
+   * @param \Throwable $exception
+   *
+   * @return bool
+   */
+  private function isTemporary(\Throwable $exception): bool
+  {
+    return $exception instanceof TransportExceptionInterface
+      && !($exception instanceof UnexpectedResponseException && $exception->getCode() >= 500);
+  }
+
+  /**
    * createEmail
    *
    * @param EmailContent              $content     the texts rendered
-   * @param list<EmailAttachmentFile> $attachments the files that cannot be read are left out
+   * @param list<EmailAttachmentFile> $attachments
    *
    * @return Email
    *
-   * @throws \RuntimeException when the email has no sender or no recipient
+   * @throws \RuntimeException when the email has no sender or no recipient, or a file attached cannot be read
    */
   private function createEmail(EmailContent $content, array $attachments): Email
   {
@@ -171,10 +222,11 @@ final class EmailDelivery
     }
     foreach ($attachments as $attachment)
     {
-      if (is_file($attachment->getPath()) && is_readable($attachment->getPath()))
+      if (!is_file($attachment->getPath()) || !is_readable($attachment->getPath()))
       {
-        $email->attachFromPath($attachment->getPath(), $attachment->getName(), $attachment->getMimeType());
+        throw new \RuntimeException(\sprintf('The attached file "%s" does not exist or cannot be read.', $attachment->getName()));
       }
+      $email->attachFromPath($attachment->getPath(), $attachment->getName(), $attachment->getMimeType());
     }
 
     return $email;

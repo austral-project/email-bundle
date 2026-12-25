@@ -24,6 +24,10 @@ use Austral\EmailBundle\Tests\Fixtures\Entity\EmailTemplateTranslate;
 use Austral\EmailBundle\Tests\Fixtures\FakeBus;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Messenger\Handler\HandlersLocator;
+use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
+use Symfony\Component\Mime\Email;
 
 /**
  * EmailSender::send() and resend(): the template, the history, then the email sent now or queued for the worker.
@@ -470,6 +474,35 @@ final class EmailSenderTest extends TestCase
     self::assertSame([EmailHistoryInterface::STATUS_CREATE, EmailHistoryInterface::STATUS_SEND, EmailHistoryInterface::STATUS_SEND], EmailKit::statuses($this->kit->history()), 'The same history.');
   }
 
+  public function testAnEmailOfTheHistoryIsSentAgainInItsLanguage(): void
+  {
+    $this->kit->template('contact', ['fr' => [], 'en' => []]);
+    $sender = $this->kit->sender();
+    $sender->send(TemplateEmail::create('contact')->language('en')->vars(['name' => 'Ada', 'email' => 'ada@austral.dev']));
+    $this->kit->clear();
+    self::assertSame('en', $this->kit->history()->getLanguage());
+
+    $sender->resend($this->kit->history());
+    $sender->resend($this->kit->history(), 'fr');
+    // An old history: no language, the one of the request, else the default one
+    $sender->resend($this->kit->history()->setLanguage(null));
+
+    self::assertSame(['Hello Ada (en)', 'Hello Ada (en)', 'Hello Ada (fr)', 'Hello Ada (fr)'], array_map(static fn (Email $email): ?string => $email->getSubject(), $this->kit->mailer->sent));
+  }
+
+  public function testAMessageHandledAtOnceByTheBusIsNotSentTwice(): void
+  {
+    $this->kit->template();
+    $this->kit->worker(true);
+    $this->kit->mailer->fail = true;
+    // EmailSenderMessage not routed: the bus calls the handler in the request
+    $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([EmailSenderMessage::class => [$this->kit->handler()]]))]);
+
+    self::assertFalse($this->kit->sender(async: true, bus: $bus)->send(TemplateEmail::create('contact')->vars(['email' => 'ada@austral.dev'])));
+
+    self::assertSame([EmailHistoryInterface::STATUS_CREATE, EmailHistoryInterface::STATUS_ERROR], EmailKit::statuses($this->kit->history()), 'One try only.');
+  }
+
   public function testAnEmailOfTheHistoryIsQueuedAgainWithIgnoreDisabled(): void
   {
     $this->kit->template();
@@ -483,6 +516,7 @@ final class EmailSenderTest extends TestCase
     self::assertInstanceOf(EmailSenderMessage::class, $message);
     self::assertTrue($message->isIgnoreDisabled());
     self::assertSame($this->kit->history()->getId(), $message->getEmailHistoryId());
+    self::assertSame(1, $message->getSentCount());
   }
 
   public function testAnEmailOfTheHistoryWithoutTemplateIsNotSentAgain(): void

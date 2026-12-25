@@ -1,5 +1,7 @@
 # Messages des contraintes d'email-bundle (domaine validators).
 email:
+  keyname:
+    used:                                       'La clé « {{ keyname }} » est déjà celle d''un autre modèle.'
   template_path:
     empty:                                      Un modèle de type « Template Twig » a besoin du chemin de son template Twig.
     length:                                     Le chemin du template Twig a au plus 255 caractères.

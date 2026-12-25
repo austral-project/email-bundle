@@ -39,8 +39,8 @@ use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
  * only: no creation and no form. Actions of the module (extendActions):
  *   - show: GET, the page of an email (addresses, subject, log, preview);
  *   - preview: GET, the email alone (EmailPreviewResponse), shown in the iframe of the page;
- *   - send-email: POST + CSRF (checked by the admin), sends the email again (EmailSender::resend()), then back to
- *     its page.
+ *   - send-email: POST + CSRF (checked by the admin), sends the email again in its language (EmailSender::resend()),
+ *     then back to its page.
  * The addresses of an anonymized email are masked and the variables of its entity are not read.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
@@ -201,7 +201,7 @@ final class EmailHistoryAdmin extends Admin
     }
     else
     {
-      $sent = $this->sender->resend($history, $module->getLanguage());
+      $sent = $this->sender->resend($history);
       FormPage::flash($request, $sent ? 'success' : 'error', $sent ? 'email.flash.sent' : 'email.flash.not_sent');
     }
 

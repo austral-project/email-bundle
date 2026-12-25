@@ -59,6 +59,9 @@ button:
     emailAddress:                               Ajouter une adresse
 
 choices:
+  status:
+    'yes':                                      Oui
+    'no':                                       Non
   email:
     type:
       wysiwyg:                                  Rédigé dans l'administration
@@ -68,6 +71,10 @@ actions:
   preview:                                      Aperçu
   send-email:                                   Envoyer
   show:                                         Voir
+
+roles:
+  preview:                                      Aperçu
+  send-email:                                   Envoyer
 
 confirm:
   send-email:                                   Renvoyer cet email ?

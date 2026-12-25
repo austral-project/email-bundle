@@ -3,8 +3,8 @@
  #
  # (c) Austral <support@austral.dev>
  #
- # Test of a template (action "send-email" of the module email/template). Variables: module, object, template, vars
- # (names of the variables of the template, the default ones left out), default_vars (austral_email.defaults.vars),
+ # Test of a template (action "send-email" of the module email/template). Variables: module, object, email_template,
+ # vars (names of the variables of the template, the default ones left out), default_vars (austral_email.defaults.vars),
  # send_url, preview_url (null without the right), edit_url (null without the right), list_url.
  #
  # As the page of an entity: the headband holds the title and the links back; the form of the test (POST, CSRF token
@@ -15,7 +15,7 @@
  #}
 {%- extends '@AustralAdmin/layout.html.twig' -%}
 {%- trans_default_domain 'austral' -%}
-{%- set heading = template.name ?? template.keyname -%}
+{%- set heading = email_template.name ?: email_template.keyname -%}
 
 {%- block title -%}{{ 'email.send.title'|trans }} - {{ heading }} - {{ parent() }}{%- endblock -%}
 

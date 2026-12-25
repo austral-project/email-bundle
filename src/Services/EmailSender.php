@@ -28,6 +28,7 @@ use Austral\ToolsBundle\AustralTools;
 use Austral\ToolsBundle\Services\ServicesStatusChecker;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
@@ -45,7 +46,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  *   rendered content, its errors masked;
  * - it is sent with Messenger (EmailSenderMessage) when it is asynchronous (argument $async, else
  *   austral_email.async), a bus exists, a worker "messenger:consume" runs (ServicesStatusChecker of tools-bundle)
- *   and it has no secret variable; else now, and also when the message cannot be dispatched.
+ *   and it has no secret variable; else now, and also when the message cannot be dispatched. A message handled at
+ *   once by the bus (not routed) whose email fails is not sent a second time.
  * send() never throws: an error is logged and send() returns false. Without state.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
@@ -121,7 +123,7 @@ final class EmailSender
       {
         $this->rememberVars($template, $vars, $object);
       }
-      $history = $this->historyEnabled ? $this->createHistory($template, $object, $vars) : null;
+      $history = $this->historyEnabled ? $this->createHistory($template, $language, $object, $vars) : null;
       if (!$template->getIsEnabled() && !$ignoreDisabled)
       {
         if (null !== $history)
@@ -137,10 +139,11 @@ final class EmailSender
     }
     catch (\Throwable $exception)
     {
+      $message = EmailRenderer::maskSecrets($exception->getMessage(), $email->getSecretVars());
       $this->logger?->error('The email "{keyname}" is not sent ({class}): {message}', [
         'keyname' => $keyname,
         'class' => $exception::class,
-        'message' => $this->historyAnonymize ? EmailRenderer::maskAddresses($exception->getMessage()) : $exception->getMessage(),
+        'message' => $this->historyAnonymize ? EmailRenderer::maskAddresses($message) : $message,
       ]);
 
       return false;
@@ -164,11 +167,12 @@ final class EmailSender
   /**
    * resend
    * Sends again an email of the history (canResend()), with its template as it is now (even disabled), its
-   * variables, its HTML variables and its entity; the result is added to the log of the same history. The files
+   * language, its variables, its HTML variables and its entity; the result is added to the log of the same history. The files
    * attached are not kept by the history: they are not sent again.
    *
    * @param EmailHistoryInterface $history
-   * @param string|null           $language null: the language of the current request
+   * @param string|null           $language null: the language of the email, else (not kept: an old history) the
+   *                                        language of the current request
    * @param bool|null             $async    null: austral_email.async
    *
    * @return bool true when the email is sent or queued; false when it cannot be sent again
@@ -188,7 +192,7 @@ final class EmailSender
 
         return false;
       }
-      $language = $this->language($language);
+      $language = $this->language($language ?? $history->getLanguage());
       $template->setCurrentLanguage($language);
       $object = $this->delivery->findObject($history->getObjectClassname(), $history->getObjectId());
 
@@ -362,12 +366,13 @@ final class EmailSender
    * variable, the texts of the template with their %variables% (no content for a Twig template).
    *
    * @param EmailTemplateInterface       $template
+   * @param string                       $language kept to send the email again, not when it is anonymized
    * @param EntityInterface<object>|null $object
    * @param EmailVars                    $vars
    *
    * @return EmailHistoryInterface
    */
-  private function createHistory(EmailTemplateInterface $template, ?EntityInterface $object, EmailVars $vars): EmailHistoryInterface
+  private function createHistory(EmailTemplateInterface $template, string $language, ?EntityInterface $object, EmailVars $vars): EmailHistoryInterface
   {
     $history = $this->histories->create();
     $history->setEmailTemplateKeyname($template->getKeyname())
@@ -379,7 +384,8 @@ final class EmailSender
     {
       $history->setVars($vars->vars)
         ->setHtmlVars($vars->htmlVars)
-        ->setSecretVarNames(array_keys($vars->secretVars));
+        ->setSecretVarNames(array_keys($vars->secretVars))
+        ->setLanguage($language);
     }
     try
     {
@@ -409,7 +415,7 @@ final class EmailSender
   /**
    * dispatch
    * Queues the email for the worker when it is asynchronous, a worker runs and it has no secret variable, else
-   * sends it now.
+   * sends it now. A message handled at once by the bus is never sent a second time.
    *
    * @param EmailJob  $job
    * @param bool|null $async
@@ -433,9 +439,15 @@ final class EmailSender
           $job->history?->getId(),
           $job->vars->htmlVars,
           $job->ignoreDisabled,
+          $job->history?->getSentCount() ?? 0,
         ));
 
         return true;
+      }
+      catch (HandlerFailedException)
+      {
+        // The message is not routed: the bus handled it at once, its error is already in the history and the logger
+        return false;
       }
       catch (\Throwable $exception)
       {

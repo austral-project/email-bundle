@@ -36,6 +36,7 @@ final readonly class EmailSenderMessage
    * @param string|null                                                    $emailHistoryId
    * @param array<string, string>                                          $htmlVars             HTML variables, never escaped
    * @param bool                                                           $ignoreDisabled       sent even if the template is disabled (test of the back office, resending)
+   * @param int                                                            $sentCount            times the email of the history was already sent when it is queued (EmailHistoryInterface::getSentCount())
    */
   public function __construct(
     private string $emailTemplateKeyname,
@@ -47,6 +48,7 @@ final readonly class EmailSenderMessage
     private ?string $emailHistoryId = null,
     private array $htmlVars = [],
     private bool $ignoreDisabled = false,
+    private int $sentCount = 0,
   ) {
   }
 
@@ -138,5 +140,15 @@ final readonly class EmailSenderMessage
   public function isIgnoreDisabled(): bool
   {
     return $this->ignoreDisabled;
+  }
+
+  /**
+   * getSentCount
+   *
+   * @return int
+   */
+  public function getSentCount(): int
+  {
+    return $this->sentCount;
   }
 }

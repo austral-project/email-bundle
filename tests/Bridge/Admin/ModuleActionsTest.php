@@ -66,12 +66,12 @@ final class ModuleActionsTest extends AdminWebTestCase
     $crawler = $this->client->request('GET', self::TEMPLATES.'/'.$id.'/edit');
     self::assertResponseIsSuccessful();
 
-    $preview = $crawler->filter('a.austral-admin-preview[href="'.self::TEMPLATES.'/'.$id.'/preview"]');
+    $preview = $crawler->filter('a.austral-admin-preview[href="'.self::TEMPLATES.'/'.$id.'/preview?language=en"]');
     self::assertCount(1, $preview, 'The extra actions are on the page of the form too.');
     self::assertSame('_blank', $preview->attr('target'));
     self::assertNull($preview->attr('data-reload-trigger'));
 
-    $send = $crawler->filter('a.austral-admin-send-email[href="'.self::TEMPLATES.'/'.$id.'/send-email"]');
+    $send = $crawler->filter('a.austral-admin-send-email[href="'.self::TEMPLATES.'/'.$id.'/send-email?language=en"]');
     self::assertCount(1, $send);
     self::assertNull($send->attr('target'));
     self::assertNotNull($send->attr('data-reload-trigger'));
@@ -120,7 +120,7 @@ final class ModuleActionsTest extends AdminWebTestCase
     $actions = [];
     foreach ($node->filter('a[href]')->each(static fn (Crawler $link): string => (string) $link->attr('href')) as $href)
     {
-      if (preg_match('#/'.preg_quote($id, '#').'/(preview|send-email)$#', $href, $matches) && !\in_array($matches[1], $actions, true))
+      if (preg_match('#/'.preg_quote($id, '#').'/(preview|send-email)(\?language=en)?$#', $href, $matches) && !\in_array($matches[1], $actions, true))
       {
         $actions[] = $matches[1];
       }

@@ -90,6 +90,11 @@ final class EmailKit
   public readonly FakeMailer $mailer;
 
   /**
+   * @var FakeTransport
+   */
+  public readonly FakeTransport $transport;
+
+  /**
    * @var ArrayLoader
    */
   public readonly ArrayLoader $twigTemplates;
@@ -161,13 +166,14 @@ final class EmailKit
     $this->dispatcher = new EventDispatcher();
     $this->requestStack = new RequestStack();
     $this->mailer = new FakeMailer();
+    $this->transport = new FakeTransport($this->mailer);
     $this->logger = new MemoryLogger();
     $this->twigTemplates = new ArrayLoader();
     $this->twig = new Environment($this->twigTemplates, ['strict_variables' => true]);
     $this->templates = new EmailTemplateEntityManager($this->doctrine, $this->dispatcher, EmailTemplate::class, $this->requestStack, 'fr');
     $this->histories = new EmailHistoryEntityManager($this->doctrine, $this->dispatcher, EmailHistory::class);
     $this->renderer = new EmailRenderer($this->twig, $this->dispatcher, $defaultVars, self::TEMPLATE_PATHS);
-    $this->delivery = new EmailDelivery($this->mailer, $this->renderer, $this->histories, $this->doctrine, $anonymize, $this->logger);
+    $this->delivery = new EmailDelivery($this->mailer, $this->renderer, $this->histories, $this->doctrine, $anonymize, $this->logger, $this->transport);
     $this->statusChecker = new ServicesStatusChecker(new ArrayAdapter());
   }
 

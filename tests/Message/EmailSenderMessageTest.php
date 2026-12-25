@@ -49,6 +49,7 @@ final class EmailSenderMessageTest extends TestCase
     self::assertNull($message->getEmailHistoryId());
     self::assertSame([], $message->getHtmlVars());
     self::assertFalse($message->isIgnoreDisabled());
+    self::assertSame(0, $message->getSentCount());
   }
 
   public function testTheContentOfAnEmail(): void

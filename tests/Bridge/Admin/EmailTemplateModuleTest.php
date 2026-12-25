@@ -14,8 +14,12 @@ declare(strict_types=1);
 namespace Austral\EmailBundle\Tests\Bridge\Admin;
 
 use Austral\EmailBundle\Entity\Interfaces\EmailHistoryInterface;
+use Austral\EmailBundle\Model\TemplateEmail;
 use Austral\EmailBundle\Tests\Fixtures\Entity\EmailHistory;
 use Austral\EmailBundle\Tests\Fixtures\Entity\EmailTemplate;
+use Austral\EmailBundle\Tests\Fixtures\Entity\EmailTemplateTranslate;
+use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * The module email/template of the bridge, as root: the list, the form, the preview and the test of a template.
@@ -56,7 +60,7 @@ final class EmailTemplateModuleTest extends AdminWebTestCase
     self::assertResponseIsSuccessful();
     self::assertGreaterThan(0, $crawler->filter('[name$="[contentEmail]"]')->count());
     self::assertGreaterThan(0, $crawler->filter('[name$="[emailFrom]"]')->count());
-    $iframe = $crawler->filter('iframe[src$="/'.$template->getId().'/preview"]');
+    $iframe = $crawler->filter('iframe[src$="/'.$template->getId().'/preview?language=en"]');
     self::assertCount(1, $iframe, 'The preview in a sandboxed iframe.');
     self::assertSame('', $iframe->attr('sandbox'));
   }
@@ -107,6 +111,8 @@ final class EmailTemplateModuleTest extends AdminWebTestCase
     self::assertCount(1, $form->filter('input[name="_token"]'));
     self::assertSame(['%name%', '%email%', '%site%'], $form->filter('label')->each(static fn ($label): string => trim($label->text())));
     self::assertSame(['vars[name]', 'vars[email]', 'vars[site]'], $form->filter('input[name^="vars["]')->each(static fn ($input): string => (string) $input->attr('name')));
+    self::assertStringContainsString('Contact', $crawler->filter('.austral-email-send')->text(), 'The name of the template.');
+    self::assertStringContainsString('Contact', $crawler->filter('title')->text());
     self::assertSame('Austral', $form->filter('input[type="text"]')->last()->attr('value'), 'A default variable, filled with its value.');
     self::assertCount(1, $crawler->filter('iframe[src$="/'.$template->getId().'/preview"]'));
   }
@@ -183,6 +189,84 @@ final class EmailTemplateModuleTest extends AdminWebTestCase
     self::assertSame(['name', 'email', 'order.id'], $saved->getVars());
   }
 
+  public function testTheTextsOfTheSwitchAreTranslated(): void
+  {
+    $template = $this->template();
+    $this->login('root');
+
+    $crawler = $this->client->request('GET', self::TEMPLATES.'/'.$template->getId().'/edit');
+
+    self::assertStringNotContainsString('choices.status', $crawler->filter('body')->text());
+    foreach (['en', 'fr'] as $language)
+    {
+      $status = Yaml::parseFile(__DIR__."/../../../translations/austral.{$language}.yaml")['choices']['status'] ?? [];
+      self::assertSame(['yes', 'no'], array_keys($status));
+    }
+  }
+
+  public function testAKeyIsUsedByOneTemplateOnly(): void
+  {
+    $template = $this->template();
+    $this->login('root');
+
+    // The key is saved in lower case, and made from the name when it is empty
+    foreach ([['Other', 'Contact'], ['Contact', '']] as [$name, $keyname])
+    {
+      $crawler = $this->submit(self::TEMPLATES.'/new', ['name' => $name, 'keyname' => $keyname, 'emailFrom' => 'a@austral.dev', 'entitledEmail' => 'Subject']);
+      self::assertResponseStatusCodeSame(422);
+      self::assertStringContainsString('The key "contact" is already the one of another template.', $crawler->filter('body')->text());
+    }
+    self::assertCount(1, $this->doctrine()->getRepository(EmailTemplate::class)->findAll());
+
+    $this->submit(self::TEMPLATES.'/new', ['name' => 'Contact', 'keyname' => 'contact-2', 'emailFrom' => 'a@austral.dev', 'entitledEmail' => 'Subject']);
+    self::assertResponseRedirects();
+    $this->submit(self::TEMPLATES.'/'.$template->getId().'/edit', ['name' => 'Renamed']);
+    self::assertResponseRedirects(message: 'Its own key.');
+    $this->submit(self::TEMPLATES.'/'.$template->getId().'/edit', ['keyname' => 'Contact 2']);
+    self::assertResponseStatusCodeSame(422);
+  }
+
+  public function testACopyIsDisabledAndHasAFreeKey(): void
+  {
+    $template = $this->template();
+    $this->login('root');
+
+    foreach ([1, 2] as $copy)
+    {
+      $this->client->request('POST', self::TEMPLATES.'/'.$template->getId().'/duplicate', ['_token' => $this->csrfToken(self::TEMPLATES)]);
+      self::assertResponseRedirects();
+    }
+
+    $this->doctrine()->clear();
+    $enabled = [];
+    foreach ($this->doctrine()->getRepository(EmailTemplate::class)->findAll() as $saved)
+    {
+      $enabled[$saved->getKeyname()] = $saved->getIsEnabled();
+      $translate = $saved->getTranslateReferent();
+      self::assertInstanceOf(EmailTemplateTranslate::class, $translate);
+      self::assertSame('Hello %name%', $translate->getEntitledEmail());
+    }
+    ksort($enabled);
+    self::assertSame(['contact' => true, 'contact-2' => false, 'contact-3' => false], $enabled);
+    self::assertTrue(static::getContainer()->get('austral.email.sender')->send(TemplateEmail::create('contact')->vars(['email' => 'ada@austral.dev'])), 'The emails of the template are still sent.');
+  }
+
+  public function testTheLanguageOfThePreviewIsALanguageOfTheTemplate(): void
+  {
+    $template = $this->template();
+    $this->login('root');
+
+    $this->client->request('GET', self::TEMPLATES.'/'.$template->getId().'/preview?language=en');
+    self::assertResponseIsSuccessful();
+    foreach (['language=de', 'language[]=en'] as $query)
+    {
+      $this->client->request('GET', self::TEMPLATES.'/'.$template->getId().'/preview?'.$query);
+      self::assertResponseStatusCodeSame(404);
+      $this->client->request('GET', self::TEMPLATES.'/'.$template->getId().'/send-email?'.$query);
+      self::assertResponseStatusCodeSame(404);
+    }
+  }
+
   public function testTheConfigurationChecks(): void
   {
     $this->login('root');
@@ -199,5 +283,28 @@ final class EmailTemplateModuleTest extends AdminWebTestCase
     self::assertStringContainsString('Anonymization of the history', $page);
     self::assertStringContainsString('Default sender', $page);
     self::assertStringContainsString('no-reply@austral.dev', $page);
+  }
+
+  /**
+   * Submits the form of a template, the values given by the name of their field.
+   *
+   * @param array<string, string> $values
+   */
+  private function submit(string $url, array $values): Crawler
+  {
+    $crawler = $this->client->request('GET', $url);
+    $form = $crawler->filter('form[method="post"]')->reduce(static fn ($node): bool => $node->filter('[name$="[contentEmail]"]')->count() > 0)->form();
+    foreach (array_keys($form->all()) as $field)
+    {
+      foreach ($values as $name => $value)
+      {
+        if (str_ends_with($field, "[{$name}]"))
+        {
+          $form[$field] = $value;
+        }
+      }
+    }
+
+    return $this->client->submit($form);
   }
 }

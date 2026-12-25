@@ -85,6 +85,14 @@ A template unknown when an email is sent is now created **disabled** (to be read
 
 The key of a template is normalized when it is searched (`AustralTools::generatorKey()`), as when it is saved: `TemplateEmail::create('Contact Form')` finds the template saved with the key of `Contact Form`.
 
+A key is used by one template only: the form of the back office refuses a key already used, and the copy of a template is disabled, with a free key. The templates already saved are not changed. With two templates of the same key, no email of this key is sent: find them with this query, then change a key in the back office.
+
+```sql
+SELECT keyname, COUNT(*) FROM austral_email_template GROUP BY keyname HAVING COUNT(*) > 1;
+```
+
+The bundle adds no unique constraint: once there is no duplicate, a project can add one to its entity (`#[ORM\UniqueConstraint(fields: ['keyname'])]`), except when it keeps a key by site.
+
 ### Variables
 
 #### Escaped in the HTML: `htmlVars()`
@@ -114,6 +122,8 @@ The variables are replaced in one pass. The HTML of a template of type `template
 + <p>Your order {{ vars['object.reference'] }}</p>
 + {{ html_vars.lines|raw }}
 ```
+
+An encoded character of a URL (`%20`, `%C3%A9`) is not a variable: a link such as `/apple%20pie%20recipe` can be written in a template. A name of variable that starts as an encoded character (`%20th_edition%`) is replaced when its value is given, but it is not found in the texts by the back office: choose another name.
 
 > **Warning:** a `%name%` left in a Twig template is sent as it is, with no error.
 
@@ -146,7 +156,7 @@ The variables `object.*` of the entity of an email come only from `getEmailVars(
 
 #### Secret variables (new)
 
-`TemplateEmail::secretVars()` gives text variables that are never kept (a password, a token...): only their names are kept by the history, and the email is always sent at once, never queued. An email with secret variables cannot be sent again from the history.
+`TemplateEmail::secretVars()` gives text variables that are never kept (a password, a token...): only their names are kept by the history, and the email is always sent at once, never queued, even when `SendEmailMessage` of symfony/mailer is routed to a transport of Messenger (it is given to `mailer.transports`: a decorator of `mailer` is not called). An email with secret variables cannot be sent again from the history.
 
 ### Asynchronous sending with Messenger
 
@@ -172,7 +182,21 @@ An email is queued when it is asynchronous (`async` of `send()`, else `austral_e
 -   async_command: false
 ```
 
-The message `EmailSenderMessage` changes (key, language, class and id of the entity, variables, attachments as arrays, id of the history, HTML variables, `ignoreDisabled`): the messages of 3.1 still in the queue cannot be read. Empty the queue (run the worker of 3.1 until it is empty) before the upgrade. The files of the attachments must be readable by the worker; a file that cannot be read is left out of the email.
+The message `EmailSenderMessage` changes (key, language, class and id of the entity, variables, attachments as arrays, id of the history, HTML variables, `ignoreDisabled`): the messages of 3.1 still in the queue cannot be read. Empty the queue (run the worker of 3.1 until it is empty) before the upgrade. The files of the attachments must be readable by the worker; a file that does not exist or cannot be read is an error: the email is not sent (status `error`).
+
+When the transport of the mailer fails, the message is tried again by Messenger: configure `retry_strategy` and `failure_transport`. Each try adds a line `error` to the history and dispatches `austral.email.history_updated`: a listener that warns about the errors is called for each one. The other errors (template, address, file, email refused with a code 5xx) are final.
+
+```yaml
+# config/packages/messenger.yaml
+framework:
+  messenger:
+    failure_transport: failed
+    transports:
+      async:
+        dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+        retry_strategy: { max_retries: 5, delay: 60000, multiplier: 3 }
+      failed: 'doctrine://default?queue_name=failed'
+```
 
 ### Addresses and logs stored as JSON (data of 3.1)
 
@@ -226,6 +250,8 @@ The rows written by 3.1 with `anonymise = 1` still have their variables. To make
 ```sql
 UPDATE austral_email_history SET vars = NULL WHERE anonymise = 1;
 ```
+
+An email that is not anonymized keeps its language in the reserved key `@language` of the column `vars` (no migration): `EmailSender::resend($history)` uses it. The rows without language (3.1) are sent again in the language of the current request.
 
 The history is saved by `EmailHistoryEntityManager::save()` / `log()` before the email is sent or queued, then a notification is dispatched (see [Events](#events)): a listener can no longer change the history before it is saved.
 
@@ -423,6 +449,7 @@ The modules are added to admin-bundle by `prepend()` (`src/Bridge/Admin/austral_
 - New actions and roles: `preview` (`ROLE_EMAIL_TEMPLATE_PREVIEW`, `ROLE_EMAIL_HISTORY_PREVIEW`), `send-email` (`ROLE_EMAIL_TEMPLATE_SEND_EMAIL`: page of the test and sending; `ROLE_EMAIL_HISTORY_SEND_EMAIL`: sending again), `show` of the history (`ROLE_EMAIL_HISTORY_SHOW`). Run `php bin/console austral:admin:roles`, then give these roles to the groups.
 - The history has a page `show` instead of the form `edit`: `ROLE_EMAIL_HISTORY_EDIT` is no longer used. Its actions `create`, `edit`, `duplicate`, `toggle` and `sort` are disabled.
 - The test of a template and the sending again of an email are POST requests with the CSRF token of the admin: a GET on `send-email` of a template opens the page of the test, a GET on `send-email` of the history is refused (405).
+- The preview and the test of a template are in the language of the form (query parameter `language`).
 - The pictos use the names of design-bundle 4.0 (`austral-picto/mail`, `austral-picto/historic`...).
 - The extra actions are declared with the long form of `extendActions` of admin-bundle 4.0, with their picto (`preview`: `austral-picto/eye`, in a new tab; `send-email`: `austral-picto/send` for a template, `austral-picto/refresh` for the history; `show`: `austral-picto/eye`): they have it in the rows of the list and in the headband of the form of a template. The row actions of a template are in the order of the configuration: edit, preview, send-email, duplicate, delete.
 

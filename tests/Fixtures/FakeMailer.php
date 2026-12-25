@@ -40,13 +40,20 @@ final class FakeMailer implements MailerInterface
   public string $failure = 'The SMTP server does not answer.';
 
   /**
+   * The exception thrown instead of a TransportException.
+   *
+   * @var \Throwable|null
+   */
+  public ?\Throwable $exception = null;
+
+  /**
    * {@inheritDoc}
    */
   public function send(RawMessage $message, ?Envelope $envelope = null): void
   {
     if ($this->fail)
     {
-      throw new TransportException($this->failure);
+      throw $this->exception ?? new TransportException($this->failure);
     }
     if ($message instanceof Email)
     {
