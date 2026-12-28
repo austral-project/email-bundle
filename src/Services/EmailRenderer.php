@@ -20,6 +20,7 @@ use Austral\EmailBundle\Entity\Interfaces\EmailVarsInterface;
 use Austral\EmailBundle\Event\EmailRenderedEvent;
 use Austral\EmailBundle\Model\EmailContent;
 use Austral\EmailBundle\Model\EmailVars;
+use Austral\EmailBundle\Vars\EmailVarsProviderInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Twig\Environment;
 
@@ -74,27 +75,47 @@ final class EmailRenderer
   /**
    * EmailRenderer constructor
    *
-   * @param Environment              $twig          renders the templates of type "template"
-   * @param EventDispatcherInterface $dispatcher    dispatches EmailRenderedEvent
-   * @param array<string, mixed>     $defaultVars   austral_email.defaults.vars
-   * @param list<string>             $templatePaths austral_email.template_paths: prefixes allowed for the Twig templates
+   * @param Environment                          $twig          renders the templates of type "template"
+   * @param EventDispatcherInterface             $dispatcher    dispatches EmailRenderedEvent
+   * @param array<string, mixed>                 $defaultVars   austral_email.defaults.vars
+   * @param list<string>                         $templatePaths austral_email.template_paths: prefixes allowed for the Twig templates
+   * @param iterable<EmailVarsProviderInterface> $varsProviders Services tagged "austral_email.vars_provider"
    */
   public function __construct(
     private readonly Environment $twig,
     private readonly EventDispatcherInterface $dispatcher,
     private readonly array $defaultVars = [],
     private readonly array $templatePaths = [],
+    private readonly iterable $varsProviders = [],
   ) {
   }
 
   /**
    * getDefaultVars
+   * The variables given to every email: austral_email.defaults.vars, then the variables of the providers.
    *
    * @return array<string, string>
    */
   public function getDefaultVars(): array
   {
-    return EmailVars::toStrings($this->defaultVars);
+    return array_replace(EmailVars::toStrings($this->defaultVars), $this->providedVars());
+  }
+
+  /**
+   * providedVars
+   * The variables of the providers (EmailVarsProviderInterface), read now.
+   *
+   * @return array<string, string>
+   */
+  public function providedVars(): array
+  {
+    $vars = [];
+    foreach ($this->varsProviders as $provider)
+    {
+      $vars = array_replace($vars, EmailVars::toStrings($provider->vars()));
+    }
+
+    return $vars;
   }
 
   /**

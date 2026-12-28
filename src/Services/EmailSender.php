@@ -118,7 +118,8 @@ final class EmailSender
         return false;
       }
       $object = $email->getObject();
-      $vars = $email->getEmailVars();
+      // The variables of the providers are read now: an asynchronous email keeps those of the request that sends it
+      $vars = $email->getEmailVars()->withVars($this->renderer->providedVars());
       if (!$ignoreDisabled)
       {
         $this->rememberVars($template, $vars, $object);

@@ -17,6 +17,7 @@ use Austral\AdminBundle\DependencyInjection\AdminModulesPrepender;
 use Austral\EmailBundle\Entity\Interfaces\EmailHistoryInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateTranslateInterface;
+use Austral\EmailBundle\Vars\EmailVarsProviderInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -87,6 +88,8 @@ class AustralEmailExtension extends Extension implements PrependExtensionInterfa
 
     $loader = new YamlFileLoader($container, new FileLocator(\dirname(__DIR__, 2).'/config'));
     $loader->load('services.yaml');
+    // The variables of every email given by the application, read when the email is sent
+    $container->registerForAutoconfiguration(EmailVarsProviderInterface::class)->addTag(EmailVarsProviderInterface::TAG);
     if ($this->isBundleEnabled($container, 'AustralAdminBundle'))
     {
       $loader->load('bridge/admin.yaml');

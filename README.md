@@ -78,6 +78,23 @@ austral_email:
 
 There is no default address: without `defaults.from`, an unknown template is not created and its email is not sent (a warning is logged).
 
+Variables that depend on the request (the current site...) are given by a service implementing
+`Austral\EmailBundle\Vars\EmailVarsProviderInterface` (tag `austral_email.vars_provider`, automatic): its `vars()` are
+added to `defaults.vars` and read when the email is sent, so an asynchronous email keeps the values of the request that
+sent it. The variables given to the email win. With [austral/domain-bundle](https://github.com/austral-project/domain-bundle),
+the variables of the current site are given this way (`%domain.email_from%`, `%domain.contact_email%`...): with
+`defaults.from: domain.email_from`, a created template is sent by the address of the site.
+
+```php
+final class ShopVars implements EmailVarsProviderInterface
+{
+  public function vars(): array
+  {
+    return ['shop.name' => $this->shops->current()->getName()];
+  }
+}
+```
+
 ## Usage
 
 ### Send an email

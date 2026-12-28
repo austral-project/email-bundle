@@ -22,6 +22,7 @@ use Austral\EmailBundle\Tests\Fixtures\Entity\Contact;
 use Austral\EmailBundle\Tests\Fixtures\Entity\EmailTemplate;
 use Austral\EmailBundle\Tests\Fixtures\Entity\EmailTemplateTranslate;
 use Austral\EmailBundle\Tests\Fixtures\FakeBus;
+use Austral\EmailBundle\Vars\EmailVarsProviderInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
@@ -267,6 +268,34 @@ final class EmailSenderTest extends TestCase
     $history = $this->kit->history();
     self::assertSame($history->getId(), $message->getEmailHistoryId());
     self::assertSame([EmailHistoryInterface::STATUS_CREATE], EmailKit::statuses($history), 'Saved before the message: the worker reads it.');
+  }
+
+  public function testTheVariablesOfTheProvidersAreReadWhenTheEmailIsSent(): void
+  {
+    $provider = new class implements EmailVarsProviderInterface {
+      public string $from = 'site-a@austral.test';
+
+      public function vars(): array
+      {
+        return ['domain.email_from' => $this->from, 'name' => 'Provided'];
+      }
+    };
+    $this->kit = new EmailKit(varsProviders: [$provider]);
+    $this->kit->template('contact', ['fr' => ['EmailFrom' => '%domain.email_from%']]);
+
+    self::assertTrue($this->kit->sender()->send(TemplateEmail::create('contact')->language('fr')->vars(['name' => 'Ada', 'email' => 'ada@austral.dev'])));
+    self::assertSame('site-a@austral.test', $this->kit->mailer->sent[0]->getFrom()[0]->getAddress());
+    self::assertSame('Hello Ada (fr)', $this->kit->mailer->sent[0]->getSubject(), 'The variables given to the email win.');
+    self::assertArrayHasKey('domain.email_from', $this->kit->renderer->getDefaultVars(), 'Given to every email: not added to the template.');
+    self::assertNotContains('domain.email_from', $this->kit->templates->retrieveByKeyname('contact')?->getVars() ?? []);
+
+    $bus = new FakeBus();
+    $this->kit->worker(true);
+    $this->kit->sender(async: true, bus: $bus)->send(TemplateEmail::create('contact')->language('fr')->vars(['name' => 'Ada', 'email' => 'ada@austral.dev']));
+    $provider->from = 'site-b@austral.test';
+    $message = $bus->messages[0];
+    self::assertInstanceOf(EmailSenderMessage::class, $message);
+    self::assertSame('site-a@austral.test', $message->getVars()['domain.email_from'], 'Asynchronous: the value of the request that sent it.');
   }
 
   public function testTheMessageOfADisabledTemplateIgnoredSaysIt(): void

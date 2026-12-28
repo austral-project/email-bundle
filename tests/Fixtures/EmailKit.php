@@ -25,6 +25,7 @@ use Austral\EmailBundle\Services\EmailSender;
 use Austral\EmailBundle\Tests\Fixtures\Entity\EmailHistory;
 use Austral\EmailBundle\Tests\Fixtures\Entity\EmailTemplate;
 use Austral\EmailBundle\Tests\Fixtures\Entity\EmailTemplateTranslate;
+use Austral\EmailBundle\Vars\EmailVarsProviderInterface;
 use Austral\ToolsBundle\Services\ServicesStatusChecker;
 use Doctrine\Common\EventManager;
 use Doctrine\DBAL\DriverManager;
@@ -137,10 +138,11 @@ final class EmailKit
   /**
    * EmailKit constructor
    *
-   * @param bool                 $anonymize   austral_email.history.anonymize
-   * @param array<string, mixed> $defaultVars austral_email.defaults.vars
+   * @param bool                             $anonymize     austral_email.history.anonymize
+   * @param array<string, mixed>             $defaultVars   austral_email.defaults.vars
+   * @param list<EmailVarsProviderInterface> $varsProviders services tagged austral_email.vars_provider
    */
-  public function __construct(public readonly bool $anonymize = false, array $defaultVars = self::DEFAULT_VARS)
+  public function __construct(public readonly bool $anonymize = false, array $defaultVars = self::DEFAULT_VARS, array $varsProviders = [])
   {
     $path = tempnam(sys_get_temp_dir(), 'austral_email_');
     if (false === $path)
@@ -172,7 +174,7 @@ final class EmailKit
     $this->twig = new Environment($this->twigTemplates, ['strict_variables' => true]);
     $this->templates = new EmailTemplateEntityManager($this->doctrine, $this->dispatcher, EmailTemplate::class, $this->requestStack, 'fr');
     $this->histories = new EmailHistoryEntityManager($this->doctrine, $this->dispatcher, EmailHistory::class);
-    $this->renderer = new EmailRenderer($this->twig, $this->dispatcher, $defaultVars, self::TEMPLATE_PATHS);
+    $this->renderer = new EmailRenderer($this->twig, $this->dispatcher, $defaultVars, self::TEMPLATE_PATHS, $varsProviders);
     $this->delivery = new EmailDelivery($this->mailer, $this->renderer, $this->histories, $this->doctrine, $anonymize, $this->logger, $this->transport);
     $this->statusChecker = new ServicesStatusChecker(new ArrayAdapter());
   }

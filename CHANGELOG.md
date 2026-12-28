@@ -10,6 +10,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- Providers of variables (`Vars\EmailVarsProviderInterface`, tag `austral_email.vars_provider`, autoconfigured): variables given to every email, read when the email is sent (an asynchronous email keeps them), the variables given to the email winning; listed with `defaults.vars` (`EmailRenderer::getDefaultVars()`, `providedVars()`). domain-bundle gives the variables of the current site (`%domain.email_from%`...)
 - `Model\TemplateEmail`: one object by email, given to `EmailSender::send()`: `TemplateEmail::create('contact')->language('fr')->object($entity)->vars([...])->htmlVars([...])->secretVars([...])->attach($path)`. `create()` throws `InvalidArgumentException` for an empty key or a key longer than 255 characters.
 - `Services\EmailSender::send(TemplateEmail $email, ?bool $async = null, bool $ignoreDisabled = false): bool` (public alias `austral.email.sender`): never throws, returns `false` when the email is not sent or queued (the error is logged and written in the history). Without state.
 - Language of an email: the language of the current request by default, else `kernel.default_locale` (required in 3.1).

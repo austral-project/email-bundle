@@ -28,6 +28,7 @@ services:
       $dispatcher:            '@event_dispatcher'
       $defaultVars:           '%austral_email.defaults.vars%'
       $templatePaths:         '%austral_email.template_paths%'
+      $varsProviders:         !tagged_iterator austral_email.vars_provider
 
 ##### Sending now with the mailer, log in the history (EmailSender, handler of the worker)
   Austral\EmailBundle\Services\EmailDelivery:
