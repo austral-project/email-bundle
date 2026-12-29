@@ -89,6 +89,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 - Form of a template: the label and the helper of the content or of the Twig template that is not used are hidden with their field
 - Translations `roles.preview` and `roles.send-email` (en, fr), missing in the permissions of a group.
+- Translation `roles.restore`: the same text as in trash-bundle ("Restore"), the two bundles share this key in the permissions of a group.
 - The value of a secret variable is no longer written in a queue when the project routes `SendEmailMessage` of symfony/mailer to a transport, nor in the message of an error (history, logger).
 - An encoded character of a URL (`%20`, `%C3%A9`) is no longer read as a variable: `apple%20pie%20recipe` was sent without `%20pie%`.
 - The preview and the test of a template are in the language of the form, no longer in the language of the interface.

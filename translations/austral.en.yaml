@@ -85,7 +85,7 @@ actions:
 
 roles:
   customize:                                    Customize
-  restore:                                      Back to the original
+  restore:                                      Restore
   test:                                         Send me a test
   preview:                                      Preview
   send-email:                                   Send

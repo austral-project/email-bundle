@@ -45,4 +45,18 @@ final class TranslationsTest extends TestCase
       self::assertSame([], array_values(array_diff($actions, array_keys($roles), ['show'])), $language);
     }
   }
+
+  /**
+   * testTheNameOfRestoreIsTheOneOfTheTrash
+   * "roles.restore" is also a key of trash-bundle: another text would replace the one of the trash in the permissions.
+   *
+   * @return void
+   */
+  public function testTheNameOfRestoreIsTheOneOfTheTrash(): void
+  {
+    foreach (['en' => 'Restore', 'fr' => 'Restaurer'] as $language => $name)
+    {
+      self::assertSame($name, Yaml::parseFile(\dirname(__DIR__)."/translations/austral.{$language}.yaml")['roles']['restore'], $language);
+    }
+  }
 }
