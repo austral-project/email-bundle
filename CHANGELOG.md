@@ -47,6 +47,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- Navigation of the admin: the position of the module emails is 230 (700 before), with the settings of the site
 - **BREAKING** An attached file that does not exist or cannot be read is an error: the email is not sent (status `error`); it was sent without the file.
 - **BREAKING** The copy of a template (`EmailTemplateEntityManager::duplicate()`, action `duplicate` of the back office) is disabled and gets a free key (`contact-2`).
 - **BREAKING** `EmailSender::resend()` without language sends the email again in its own language, kept by the history (the language of the current request only for an older history).

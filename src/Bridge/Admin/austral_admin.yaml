@@ -23,7 +23,7 @@ austral_admin:
       route:                      email
       translate:                  male_v
       navigation:
-        position:                 700
+        position:                 230
       children:
         template:
           name:                   Templates
