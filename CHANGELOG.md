@@ -10,6 +10,10 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- Layouts of the emails, with design-bundle (`src/Bridge/Design/`): the content written in the back office is put in a layout of `austral_design.email.layouts`, with the logo and the name of the site. Column `layout` of the template (`EmailTemplateInterface::getLayout()` / `setLayout()`; a migration is needed), the default layout for a new template, `null` (the existing templates) for none; kept by the history (`EmailHistoryInterface::getLayout()`). `EmailContent` gets `layout` and `language`, `EmailRenderer` gets `EmailLayouts`
+- Form of a template: the layout chosen in tiles, the button "Button" and the variables of the email in the editor, the preview of the texts being written on the right (module `email/draft`), the copies and the reply address in a closed fieldset. `encore.mjs`: build the administration again
+- Module "System emails" (`email/system`): the emails of admin-bundle (password reset, login link, two-factor code, notices of the account), previewed, sent to oneself, customized in a template `system-<type>` (`Bridge\Admin\System\SystemEmailTemplates`) or given back their original content; the link or the code can only be a visible text or the address of a link (`SystemEmailGuard`). Roles `ROLE_EMAIL_SYSTEM*`
+- History: the emails of admin-bundle, without their content
 - Providers of variables (`Vars\EmailVarsProviderInterface`, tag `austral_email.vars_provider`, autoconfigured): variables given to every email, read when the email is sent (an asynchronous email keeps them), the variables given to the email winning; listed with `defaults.vars` (`EmailRenderer::getDefaultVars()`, `providedVars()`). domain-bundle gives the variables of the current site (`%domain.email_from%`...)
 - `Model\TemplateEmail`: one object by email, given to `EmailSender::send()`: `TemplateEmail::create('contact')->language('fr')->object($entity)->vars([...])->htmlVars([...])->secretVars([...])->attach($path)`. `create()` throws `InvalidArgumentException` for an empty key or a key longer than 255 characters.
 - `Services\EmailSender::send(TemplateEmail $email, ?bool $async = null, bool $ignoreDisabled = false): bool` (public alias `austral.email.sender`): never throws, returns `false` when the email is not sent or queued (the error is logged and written in the history). Without state.
@@ -83,6 +87,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- Form of a template: the label and the helper of the content or of the Twig template that is not used are hidden with their field
 - Translations `roles.preview` and `roles.send-email` (en, fr), missing in the permissions of a group.
 - The value of a secret variable is no longer written in a queue when the project routes `SendEmailMessage` of symfony/mailer to a transport, nor in the message of an error (history, logger).
 - An encoded character of a URL (`%20`, `%C3%A9`) is no longer read as a variable: `apple%20pie%20recipe` was sent without `%20pie%`.

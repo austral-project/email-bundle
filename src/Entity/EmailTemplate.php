@@ -70,6 +70,12 @@ abstract class EmailTemplate extends Entity implements EmailTemplateInterface
   /**
    * @var string|null
    */
+  #[ORM\Column(name: 'layout', type: Types::STRING, length: 64, nullable: true)]
+  protected ?string $layout = null;
+
+  /**
+   * @var string|null
+   */
   #[ORM\Column(name: 'name', type: Types::STRING, length: 255)]
   protected ?string $name = null;
 
@@ -172,6 +178,24 @@ abstract class EmailTemplate extends Entity implements EmailTemplateInterface
   public function setIsEnabled(bool $isEnabled): static
   {
     $this->isEnabled = $isEnabled;
+
+    return $this;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getLayout(): ?string
+  {
+    return $this->layout;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function setLayout(?string $layout): static
+  {
+    $this->layout = '' !== $layout ? $layout : null;
 
     return $this;
   }

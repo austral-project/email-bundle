@@ -1,0 +1,10 @@
+# Services of the bridge with design-bundle, loaded only when AustralDesignBundle is enabled (AustralEmailExtension): the
+# layouts of the emails (austral_design.email.layouts). AustralEmailExtension gives EmailLayouts to EmailRenderer and the
+# default layout to EmailTemplateEntityManager.
+services:
+
+  Austral\EmailBundle\Bridge\Design\LayoutEmailVars:
+    arguments:
+      $brands:                '@Austral\DesignBundle\Email\EmailBrands'
+    tags:
+      - { name: austral_email.vars_provider, priority: 100 }

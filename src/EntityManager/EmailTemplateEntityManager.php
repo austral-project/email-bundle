@@ -42,6 +42,7 @@ class EmailTemplateEntityManager extends EntityManager
    * @param class-string|null              $class
    * @param RequestStack|null              $requestStack
    * @param string|null                    $defaultLanguage       kernel.default_locale
+   * @param string|null                    $defaultLayout         layout of a new template (design-bundle), null: none
    */
   public function __construct(
     DoctrineEntityManagerInterface $doctrineEntityManager,
@@ -49,6 +50,7 @@ class EmailTemplateEntityManager extends EntityManager
     ?string $class = null,
     private readonly ?RequestStack $requestStack = null,
     private readonly ?string $defaultLanguage = null,
+    private readonly ?string $defaultLayout = null,
   ) {
     parent::__construct($doctrineEntityManager, $eventDispatcher, $class);
   }
@@ -79,7 +81,7 @@ class EmailTemplateEntityManager extends EntityManager
 
   /**
    * createByLanguage
-   * A new template, with a translation in a language.
+   * A new template, with a translation in a language, in the default layout.
    *
    * @param string|null          $language
    * @param array<string, mixed> $values
@@ -95,6 +97,7 @@ class EmailTemplateEntityManager extends EntityManager
     {
       throw new \LogicException(\sprintf('The class "%s" does not implement "%s".', $template::class, EmailTemplateInterface::class));
     }
+    $template->setLayout($template->getLayout() ?? $this->defaultLayout);
     $template->setCurrentLanguage($language);
     $template->createNewTranslateByLanguage();
 

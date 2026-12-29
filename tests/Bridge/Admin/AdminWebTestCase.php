@@ -123,7 +123,7 @@ abstract class AdminWebTestCase extends WebTestCase
     {
       $translate->{"set{$setter}"}($value);
     }
-    $template->setName(ucfirst($keyname))->setKeyname($keyname)->setIsEnabled($enabled)->setVars(['name', 'email']);
+    $template->setLayout(null)->setName(ucfirst($keyname))->setKeyname($keyname)->setIsEnabled($enabled)->setVars(['name', 'email']);
     $templates->update($template);
     $this->doctrine()->clear();
 

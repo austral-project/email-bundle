@@ -19,7 +19,9 @@
     ],
     "require": {
         "php": ">=8.4 <9.0",
+        "ext-dom": "*",
         "ext-json": "*",
+        "ext-libxml": "*",
         "austral/contracts": "^4.0",
         "austral/entity-bundle": "^4.0",
         "austral/entity-translate-bundle": "^4.0",
@@ -69,7 +71,8 @@
         "symfony/validator": "^7.4"
     },
     "suggest": {
-        "austral/admin-bundle": "For the modules of the templates and of the history in the back office, the test and the preview of the emails (Bridge/Admin)",
+        "austral/admin-bundle": "For the modules of the templates and of the history in the back office, the test and the preview of the emails, the emails of the admin customized (Bridge/Admin)",
+        "austral/design-bundle": "For the layouts of the emails: logo of the site, frame, footer (Bridge/Design)",
         "symfony/messenger": "To send the emails with a worker (austral_email.async)"
     },
     "config": {

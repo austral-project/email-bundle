@@ -15,7 +15,7 @@ The templates of the emails of the site, written in the back office by language,
 - PHP 8.4 or higher
 - Symfony 7.4, with symfony/mailer (a `MAILER_DSN`)
 - Doctrine ORM 3
-- Optional: symfony/messenger, to send the emails with a worker; [austral/admin-bundle](https://github.com/austral-project/admin-bundle), for the modules of the back office
+- Optional: symfony/messenger, to send the emails with a worker; [austral/admin-bundle](https://github.com/austral-project/admin-bundle), for the modules of the back office; [austral/design-bundle](https://github.com/austral-project/design-bundle), for the layouts of the emails
 
 ## Installation
 
@@ -141,6 +141,12 @@ The email has an HTML part only.
 
 > **Warning:** never put a variable that comes from a visitor in an attribute of URL (`href`, `src`) or in a `style` attribute of a template: escaping keeps it from closing the attribute, not from giving a `javascript:` URL, another site or CSS. Use these variables in the text only, and build the URLs in the code.
 
+### Layouts
+
+With [austral/design-bundle](https://github.com/austral-project/design-bundle), the content written in the back office is put in a layout: the logo and the name of the site (those of the current domain with domain-bundle), a frame, a footer. The layouts are those of `austral_design.email.layouts` (`framed`, `centered`, `letter` and yours, see its README), chosen by template (`EmailTemplateInterface::getLayout()`); a new template has the default one, `null` is no layout. A Twig template (type `template`) is the whole email: it has no layout.
+
+The subject is the title of the email in `framed` and `centered`. The logo and the name are read when the email is sent (variables `layout.*`): an email of the worker keeps those of the site that sent it.
+
 ### HTML variables
 
 HTML built by the code itself (a table of the lines of an order, a list of links) goes to `htmlVars()`: never escaped, replaced in the HTML content only (not in the subject nor in the addresses). Never give a value of a visitor here, and escape the values you put in this HTML.
@@ -254,6 +260,8 @@ With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), th
 - **Email** (`email/template`): the templates, enabled or not, their form by language (addresses, subject, content written with the editor or path of a Twig template) with the variables found in their texts, and the actions:
   - `preview` (GET): the email alone, in an iframe of the form or in a new tab, with the example values of `austral.email.preview_vars`, in the language of the form;
   - `send-email`: the page of the test (GET), a field by variable of the template, and the sending of the test (POST with the CSRF token of the admin), at once, even for a disabled template, in the language of the form it was opened from;
+  The form shows the texts being written in their layout, before they are saved (page module `email/draft`, without menu, with the role of the templates);
+- **System emails** (`email/system`): the emails the admin sends by itself (password reset, login link, two-factor code, changes of the two-factor authentication and of the passkeys), see [System emails](#system-emails);
 - **History** (`email/history`): the emails sent, the last first (template, entity, status, date), and the actions:
   - `show` (GET): the page of an email, its addresses, its subject, its log and its preview;
   - `preview` (GET): the email alone, in the iframe of its page;
@@ -271,6 +279,10 @@ The preview is served alone, with a Content Security Policy `sandbox` without sc
 | templates: list, create, edit, delete… | `ROLE_EMAIL_TEMPLATE`, `ROLE_EMAIL_TEMPLATE_EDIT`… |
 | preview of a template | `ROLE_EMAIL_TEMPLATE_PREVIEW` |
 | page of the test and sending of a test | `ROLE_EMAIL_TEMPLATE_SEND_EMAIL` |
+| system emails | `ROLE_EMAIL_SYSTEM`, `ROLE_EMAIL_SYSTEM_PREVIEW` |
+| customize a system email, see and edit its template | `ROLE_EMAIL_SYSTEM_CUSTOMIZE` (with `ROLE_EMAIL_TEMPLATE_EDIT`) |
+| go back to its original content | `ROLE_EMAIL_SYSTEM_RESTORE` |
+| send it to oneself | `ROLE_EMAIL_SYSTEM_TEST` |
 | history: list, delete… | `ROLE_EMAIL_HISTORY`… |
 | page of an email | `ROLE_EMAIL_HISTORY_SHOW` |
 | preview of an email | `ROLE_EMAIL_HISTORY_PREVIEW` |
@@ -285,6 +297,17 @@ austral_admin:
       children:
         history: { enabled: false }
 ```
+
+### System emails
+
+The emails of the admin are sent with their original content, by `austral_admin.mail.from`. "Customize" creates a template with this content, whose key is `system-<type>` (`system-login-link`), edited as any other one, without its addresses; "Back to the original" deletes it. The keys starting with `system-` are refused for the other templates.
+
+- The original content is sent when the template is disabled, has no translation in the language of the user, cannot be rendered or is refused by the check below: a template never prevents a user from logging in.
+- The link (`%url%`) or the code (`%code%`) must be in the content, as a visible text or as the whole address of a link or a button. Anywhere else (an image, the parameter of another address, a form, the subject), it is refused when the form is saved and before each sending: reading the email would give the account to another site.
+- Whoever customizes these emails writes to every user of the admin: give `ROLE_EMAIL_SYSTEM_CUSTOMIZE` to administrators only.
+- Each one has its line in the history (sender, recipient, subject, status), never its content. With `history.anonymize`, the address is masked.
+
+The scripts and the styles of the form are in `encore.mjs`, detected by admin-bundle: build the administration again (`npm run build`).
 
 ## Documentation
 

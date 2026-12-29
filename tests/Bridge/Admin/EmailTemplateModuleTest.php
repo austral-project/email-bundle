@@ -32,7 +32,7 @@ final class EmailTemplateModuleTest extends AdminWebTestCase
     $crawler = $this->client->request('GET', '/austral-admin/email');
 
     self::assertResponseIsSuccessful();
-    self::assertSame([self::TEMPLATES, self::HISTORY], $crawler->filter('main a[href^="/austral-admin/email/"]')->each(static fn ($link): string => (string) $link->attr('href')));
+    self::assertSame([self::TEMPLATES, '/austral-admin/email/system', self::HISTORY], $crawler->filter('main a[href^="/austral-admin/email/"]')->each(static fn ($link): string => (string) $link->attr('href')));
   }
 
   public function testTheListOfTheTemplates(): void
@@ -60,9 +60,12 @@ final class EmailTemplateModuleTest extends AdminWebTestCase
     self::assertResponseIsSuccessful();
     self::assertGreaterThan(0, $crawler->filter('[name$="[contentEmail]"]')->count());
     self::assertGreaterThan(0, $crawler->filter('[name$="[emailFrom]"]')->count());
-    $iframe = $crawler->filter('iframe[src$="/'.$template->getId().'/preview?language=en"]');
-    self::assertCount(1, $iframe, 'The preview in a sandboxed iframe.');
-    self::assertSame('', $iframe->attr('sandbox'));
+    $draft = $crawler->filter('[data-email-form]');
+    self::assertCount(1, $draft);
+    self::assertStringContainsString('email\/draft', (string) $draft->attr('data-email-form'));
+    self::assertSame('', $draft->filter('iframe')->attr('sandbox'), 'The preview in a sandboxed iframe.');
+    self::assertSame(['framed', 'centered', 'letter', ''], $crawler->filter('[data-email-layout]')->each(static fn ($tile): string => (string) $tile->attr('data-email-layout')));
+    self::assertCount(1, $crawler->filter('[data-email-layout=""][aria-pressed="true"]'), 'An email without layout.');
   }
 
   public function testThePreviewIsTheEmailAloneWithTheExampleValues(): void
@@ -155,7 +158,7 @@ final class EmailTemplateModuleTest extends AdminWebTestCase
     $histories = $this->doctrine()->getRepository(EmailHistory::class)->findAll();
     self::assertCount(1, $histories);
     self::assertSame(EmailHistoryInterface::STATUS_SEND, $histories[0]->getStatus());
-    self::assertSame(['name' => 'Ada', 'email' => 'ada@austral.dev', 'site' => 'Test'], $histories[0]->getVars(), 'Only the variables known by the template and the default ones.');
+    self::assertSame(['name' => 'Ada', 'email' => 'ada@austral.dev', 'site' => 'Test'], array_filter($histories[0]->getVars(), static fn (string $name): bool => !str_starts_with($name, 'layout.'), \ARRAY_FILTER_USE_KEY), 'Only the variables known by the template and the default ones.');
     $this->doctrine()->clear();
     self::assertSame(['name', 'email'], $this->doctrine()->getRepository(EmailTemplate::class)->find($template->getId())?->getVars(), 'A test adds no variable to the template.');
   }

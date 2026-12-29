@@ -149,7 +149,8 @@ final class EmailHistoryAdmin extends Admin
       'history' => $history,
       'content' => $content,
       'logs' => array_reverse($history->getLogs()),
-      'preview_url' => $module->isGranted(self::ACTION_PREVIEW) ? $this->urls->object($module, self::ACTION_PREVIEW, $history) : null,
+      // No content: a Twig template of an anonymized history, an email of the admin (its link is never kept)
+      'preview_url' => null !== $content->html && $module->isGranted(self::ACTION_PREVIEW) ? $this->urls->object($module, self::ACTION_PREVIEW, $history) : null,
       'send_url' => $module->isGranted(self::ACTION_SEND) && $this->sender->canResend($history) ? $this->urls->object($module, self::ACTION_SEND, $history) : null,
       'resend_blocked' => !$module->isGranted(self::ACTION_SEND) ? null : $this->resendBlocked($history),
       'list_url' => $this->urls->module($module),
@@ -260,6 +261,8 @@ final class EmailHistoryAdmin extends Admin
       $history->getEntitledEmail(),
       $history->getContentEmail(),
       $history->isHtmlRendered(),
+      $history->getLayout(),
+      $history->getLanguage(),
     ), $vars, $history->getEmailTemplateKeyname(), $history->getAnonymize(), true);
   }
 

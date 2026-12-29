@@ -7,6 +7,12 @@ pages:
     emailTemplate:
       singular:                                 Email
       plural:                                   Emails
+    emailSystem:
+      singular:                                 System email
+      plural:                                   System emails
+    emailDraft:
+      singular:                                 Draft
+      plural:                                   Drafts
     emailHistory:
       singular:                                 History
       plural:                                   Histories
@@ -50,6 +56,8 @@ fields:
     entitled:                                   Anonymization
 
 fieldset:
+  layout:                                       Layout
+  copies:                                       Copies and reply address
   emails:                                       Addresses
   content:                                      Content
   logs:                                         Log
@@ -68,18 +76,49 @@ choices:
       template:                                 Twig template
 
 actions:
+  customize:                                    Customize
+  restore:                                      Back to the original
+  test:                                         Send me a test
   preview:                                      Preview
   send-email:                                   Send
   show:                                         Show
 
 roles:
+  customize:                                    Customize
+  restore:                                      Back to the original
+  test:                                         Send me a test
   preview:                                      Preview
   send-email:                                   Send
 
 confirm:
+  restore:                                      'Go back to the original text? Your text will be deleted.'
   send-email:                                   Send this email again?
 
 email:
+  layout:
+    none:
+      label:                                    No layout
+      description:                              Your text alone
+  system:
+    subtitle:                                   'Sent by the administration for the security of the accounts'
+    mail_disabled:                              'These emails are not sent: the sender “austral_admin.mail.from” is not configured.'
+    recipient:                                  'This email is sent to the user concerned, by the sender of the administration: its addresses cannot be changed.'
+    state:
+      original:                                 Original text
+      customized:                               Customized
+      disabled:                                 'Disabled: original text sent'
+    flash:
+      restored:                                 'The original text is used again.'
+      sent:                                     'The test is sent to your address.'
+    descriptions:
+      password-reset:                           Link to choose a new password
+      login-link:                               Link to log in without password
+      two-factor-code:                          Code of the two-factor authentication by email
+      two-factor-enabled:                       The two-factor authentication was just enabled
+      two-factor-changed:                       The two-factor method was just changed
+      two-factor-disabled:                      The two-factor authentication was just removed
+      passkey-added:                            A passkey was just added to the account
+      passkey-removed:                          A passkey was just removed from the account
   status:
     create:                                     Created
     send:                                       Sent
@@ -89,6 +128,7 @@ email:
     sent:                                       The email is sent.
     not_sent:                                   The email is not sent, see the history.
   vars:
+    required:                                   (required)
     none:                                       No variable.
   send:
     title:                                      Test of the email

@@ -35,6 +35,8 @@ final readonly class EmailContent
    * @param string|null  $subject
    * @param string|null  $html
    * @param bool         $htmlRendered the HTML is final (output of Twig): its %name% are left as they are
+   * @param string|null  $layout       name of the layout put around the HTML when it is rendered (EmailRenderer::render())
+   * @param string|null  $language     language of the layout
    */
   public function __construct(
     public ?string $from = null,
@@ -45,6 +47,8 @@ final readonly class EmailContent
     public ?string $subject = null,
     public ?string $html = null,
     public bool $htmlRendered = false,
+    public ?string $layout = null,
+    public ?string $language = null,
   ) {
   }
 }

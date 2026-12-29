@@ -87,6 +87,23 @@ interface EmailTemplateInterface extends TranslateMasterInterface
   public function setIsEnabled(bool $isEnabled): static;
 
   /**
+   * getLayout
+   *
+   * @return string|null name of the layout around the content written in the back office (austral_design.email.layouts of
+   *                     design-bundle); null: no layout
+   */
+  public function getLayout(): ?string;
+
+  /**
+   * setLayout
+   *
+   * @param string|null $layout
+   *
+   * @return $this
+   */
+  public function setLayout(?string $layout): static;
+
+  /**
    * getType
    *
    * @return string|null one of the TYPE_ constants

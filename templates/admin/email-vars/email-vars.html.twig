@@ -5,7 +5,7 @@
  #
  # The variables of a template, in the column on the right of its form (TemplateField "vars" of EmailTemplateAdmin).
  # Variables: default_vars (austral_email.defaults.vars: name => value, given to every email), template_vars (names
- # of the variables of the template), form, austral.
+ # of the variables of the template), required_var (the one that must be in the content, or null), form, austral.
  # Override it in templates/bundles/AustralEmailBundle/admin/email-vars/email-vars.html.twig.
  #}
 {%- trans_default_domain 'austral' -%}
@@ -20,9 +20,10 @@
     </dl>
   {%- endif -%}
   {%- if template_vars is not empty -%}
-    <ul class="austral-admin-code-list">
+    <ul class="austral-email-vars">
       {%- for name in template_vars -%}
-        <li><code class="austral-admin-code">%{{ name }}%</code></li>
+        {%- set is_required = name == (required_var ?? null) -%}
+        <li><twig:Austral:Tag value="{{ '%' ~ name ~ '%' ~ (is_required ? ' ' ~ 'email.vars.required'|trans({}, 'austral')) }}" color="{{ is_required ? 'primary' : 'neutral' }}"/></li>
       {%- endfor -%}
     </ul>
   {%- else -%}

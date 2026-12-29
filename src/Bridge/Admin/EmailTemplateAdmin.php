@@ -18,9 +18,15 @@ use Austral\AdminBundle\Event\AdminEvents;
 use Austral\AdminBundle\Event\FormAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
 use Austral\AdminBundle\Event\PageAdminEvent;
+use Austral\AdminBundle\Event\QueryAdminEvent;
+use Austral\AdminBundle\Mail\SystemEmailFactory;
+use Austral\AdminBundle\Module\ModuleAction;
 use Austral\AdminBundle\Page\FormAction;
 use Austral\AdminBundle\Page\FormPage;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
+use Austral\DesignBundle\Email\EmailLayouts;
+use Austral\EmailBundle\Bridge\Admin\System\SystemEmailGuard;
+use Austral\EmailBundle\Bridge\Admin\System\SystemEmailTemplates;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateTranslateInterface;
 use Austral\EmailBundle\EntityManager\EmailTemplateEntityManager;
@@ -33,6 +39,7 @@ use Austral\EmailBundle\Services\EmailSender;
 use Austral\FormBundle\Field\CollectionEmbedField;
 use Austral\FormBundle\Field\SelectField;
 use Austral\FormBundle\Field\SwitcherField;
+use Austral\FormBundle\Field\SymfonyField;
 use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Field\WysiwygField;
@@ -42,11 +49,13 @@ use Austral\ListBundle\Column\DateColumn;
 use Austral\ListBundle\Column\SwitchColumn;
 use Austral\ListBundle\Column\ValueColumn;
 use Austral\ToolsBundle\AustralTools;
+use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Validator\Constraints\Callback;
+use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -96,9 +105,19 @@ final class EmailTemplateAdmin extends Admin
   public const string TEMPLATE_VARS = '@AustralEmail/admin/email-vars/email-vars.html.twig';
 
   /**
-   * Iframe of the preview.
+   * Preview of the texts being written.
    */
-  public const string TEMPLATE_PREVIEW = '@AustralEmail/admin/email-preview/email-preview.html.twig';
+  public const string TEMPLATE_DRAFT = '@AustralEmail/admin/email-draft/email-draft.html.twig';
+
+  /**
+   * Choice of the layout of the content, in tiles.
+   */
+  public const string TEMPLATE_LAYOUT = '@AustralEmail/admin/email-layout/email-layout.html.twig';
+
+  /**
+   * Addresses of an email of the admin, not editable.
+   */
+  public const string TEMPLATE_RECIPIENT = '@AustralEmail/admin/email-recipient/email-recipient.html.twig';
 
   /**
    * The CSS properties allowed by tag in the content written in the back office: colors, alignment, size and
@@ -118,6 +137,10 @@ final class EmailTemplateAdmin extends Admin
    * @param AdminUrlGenerator          $urls
    * @param EventDispatcherInterface   $dispatcher dispatches EmailPreviewVarsEvent
    * @param TranslatorInterface        $translator the message of a preview that cannot be rendered
+   * @param SystemEmailFactory         $emails     example values of the emails of the admin
+   * @param SystemEmailGuard           $guard      the secret of an email of the admin is at its place
+   * @param SystemEmailModules         $modules    links to the emails of the admin, and their right
+   * @param EmailLayouts               $layouts
    * @param list<string>               $languages  austral_admin.languages.content
    */
   public function __construct(
@@ -127,6 +150,10 @@ final class EmailTemplateAdmin extends Admin
     private readonly AdminUrlGenerator $urls,
     private readonly EventDispatcherInterface $dispatcher,
     private readonly TranslatorInterface $translator,
+    private readonly SystemEmailFactory $emails,
+    private readonly SystemEmailGuard $guard,
+    private readonly SystemEmailModules $modules,
+    private readonly EmailLayouts $layouts,
     private readonly array $languages = [],
   ) {
   }
@@ -137,6 +164,22 @@ final class EmailTemplateAdmin extends Admin
   public function getEvents(): array
   {
     return [AdminEvents::FORM_SAVE_BEFORE => 'formSaveBefore'];
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * The templates of the emails of the admin hold the links that log in: a user who may not customize them neither sees nor
+   * changes them here (list, form, toggle, deletion, extra actions).
+   */
+  public function configureQuery(QueryAdminEvent $event): void
+  {
+    if (!$this->modules->canCustomize())
+    {
+      $event->getQueryBuilder()
+        ->andWhere($event->getRootAlias().'.keyname NOT LIKE :system_keyname')
+        ->setParameter('system_keyname', SystemEmailTemplates::KEYNAME_PREFIX.'%');
+    }
   }
 
   /**
@@ -163,15 +206,31 @@ final class EmailTemplateAdmin extends Admin
   {
     $template = $event->getObject();
     $template = $template instanceof EmailTemplateInterface ? $template : null;
+    $type = SystemEmailTemplates::typeOf($template);
     $this->addRightFieldset($event->getMapper(), $template);
-    $this->addGeneralFieldset($event->getMapper(), $template);
-    $this->addEmailsFieldset($event->getMapper());
+    if (null === $type)
+    {
+      $this->addGeneralFieldset($event->getMapper(), $template);
+    }
+    $this->addLayoutFieldset($event->getMapper(), $template);
     $this->addContentFieldset($event->getMapper(), $template);
+    if (null === $type)
+    {
+      $this->addEmailsFieldset($event->getMapper());
+    }
+    else
+    {
+      $event->getMapper()->addFieldset('emails', 'fieldset.emails')->add(TemplateField::create('recipient', self::TEMPLATE_RECIPIENT));
+    }
     if (null === $template || $event->isCreate())
     {
       return;
     }
     $module = $event->getModule();
+    if (null !== $type)
+    {
+      $this->configureSystemActions($event->getMapper(), $template);
+    }
     $parameters = null !== $template->getLanguageCurrent() ? [self::LANGUAGE_PARAMETER => $template->getLanguageCurrent()] : [];
     // The buttons of the headband, in the language of the form
     foreach ($event->getMapper()->getActions() as $action)
@@ -180,14 +239,6 @@ final class EmailTemplateAdmin extends Admin
       {
         $event->getMapper()->addAction(new FormAction($action->getName(), ['url' => $this->urls->object($module, $action->getName(), $template, $parameters)] + $action->getOptions()), -1);
       }
-    }
-    // The preview of the template saved, in an iframe (action "preview")
-    if ($module->isGranted(self::ACTION_PREVIEW))
-    {
-      $event->getMapper()->addFieldset('preview', 'email.preview.title')
-        ->add(TemplateField::create('preview', self::TEMPLATE_PREVIEW, [], [
-          'preview_url' => $this->urls->object($module, self::ACTION_PREVIEW, $template, $parameters),
-        ]));
     }
   }
 
@@ -211,7 +262,9 @@ final class EmailTemplateAdmin extends Admin
     $template = $this->template($event);
     $template->setCurrentLanguage($this->language($event, $template));
     $previewVars = $this->dispatcher->dispatch(new EmailPreviewVarsEvent($template), EmailPreviewVarsEvent::NAME);
-    $vars = new EmailVars($previewVars->getVars(), $previewVars->getHtmlVars());
+    $type = SystemEmailTemplates::typeOf($template);
+    $examples = null !== $type ? $this->emails->examples($type, $template->getLanguageCurrent()) : [];
+    $vars = new EmailVars($previewVars->getVars() + $examples, $previewVars->getHtmlVars());
     try
     {
       $html = $this->renderer->render($this->renderer->content($template, $vars), $vars, $template->getKeyname(), preview: true)->html;
@@ -259,7 +312,7 @@ final class EmailTemplateAdmin extends Admin
       return;
     }
 
-    $defaultVars = $this->renderer->getDefaultVars();
+    $defaultVars = $this->renderer->getAdminVars();
     $event->setTemplate(self::TEMPLATE_SEND)->addVars([
       // Not "template": a variable of the layout, of http-bundle
       'email_template' => $template,
@@ -299,7 +352,8 @@ final class EmailTemplateAdmin extends Admin
 
   /**
    * addRightFieldset
-   * The column on the right: enabled, the variables of the template.
+   * The column on the right: enabled, the preview of the texts being written (assets/components/email-form), the
+   * variables of the template.
    *
    * @param FormMapper                  $mapper
    * @param EmailTemplateInterface|null $template
@@ -308,6 +362,7 @@ final class EmailTemplateAdmin extends Admin
    */
   private function addRightFieldset(FormMapper $mapper, ?EmailTemplateInterface $template): void
   {
+    $type = SystemEmailTemplates::typeOf($template);
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
       ->add(SwitcherField::create('isEnabled', [
         'choices.status.no' => ['value' => false, 'colors' => [
@@ -321,9 +376,16 @@ final class EmailTemplateAdmin extends Admin
           'colorHover' => 'var(--others-info-succes-sg)',
         ]],
       ]))
+      ->add(TemplateField::create('preview', self::TEMPLATE_DRAFT, [], [
+        'draft_url' => $this->modules->draftUrl(),
+        'keyname' => (string) $template?->getKeyname(),
+        'system' => (string) $type?->value,
+        'language' => (string) $template?->getLanguageCurrent(),
+      ]))
       ->add(TemplateField::create('vars', self::TEMPLATE_VARS, [], [
-        'default_vars' => $this->renderer->getDefaultVars(),
+        'default_vars' => null === $type ? $this->renderer->getAdminVars() : [],
         'template_vars' => $template?->getVars() ?? [],
+        'required_var' => $type?->secretVar(),
       ]));
   }
 
@@ -349,7 +411,11 @@ final class EmailTemplateAdmin extends Admin
           new Callback(static function (mixed $value, ExecutionContextInterface $context) use ($templates, $template): void {
             // The form is mapped before the validation: the template has the key and the name typed
             $keyname = $template?->getKeyname() ?: AustralTools::generatorKey((string) $template?->getName());
-            if ('' !== $keyname && $templates->isKeynameUsed($keyname, $template?->getId()))
+            if (str_starts_with($keyname, SystemEmailTemplates::KEYNAME_PREFIX))
+            {
+              $context->buildViolation('email.keyname.reserved')->setParameter('{{ prefix }}', SystemEmailTemplates::KEYNAME_PREFIX)->addViolation();
+            }
+            elseif ('' !== $keyname && $templates->isKeynameUsed($keyname, $template?->getId()))
             {
               $context->buildViolation('email.keyname.used')->setParameter('{{ keyname }}', $keyname)->addViolation();
             }
@@ -360,7 +426,7 @@ final class EmailTemplateAdmin extends Admin
 
   /**
    * addEmailsFieldset
-   * The sender, the lists of recipients, the address of reply.
+   * The sender and the recipients; in a closed fieldset, the copies and the address of reply.
    *
    * @param FormMapper $mapper
    *
@@ -370,13 +436,64 @@ final class EmailTemplateAdmin extends Admin
   {
     $emails = $mapper->addFieldset('emails', 'fieldset.emails')
       ->add(TextField::create('emailFrom', ['required' => true]));
-    foreach (['emailsTo', 'emailsToCc', 'emailsToCci'] as $name)
+    $emails->addGroup('emailsTo', 'fields.emailsTo.entitled')
+      ->add($this->addressesField('emailsTo'))
+      ->end();
+    $copies = $mapper->addFieldset('copies', 'fieldset.copies')->setCollapse();
+    foreach (['emailsToCc', 'emailsToCci'] as $name)
     {
-      $emails->addGroup($name, "fields.{$name}.entitled")
+      $copies->addGroup($name, "fields.{$name}.entitled")
         ->add($this->addressesField($name))
         ->end();
     }
-    $emails->add(TextField::create('emailReplyTo'));
+    $copies->add(TextField::create('emailReplyTo'));
+  }
+
+  /**
+   * configureSystemActions
+   * The template of an email of the admin has the actions of this email (SystemEmailAdmin): its test, the original content
+   * back, which deletes the template. No copy, whose key would not be an email of the admin, and no other deletion.
+   *
+   * @param FormMapper             $mapper
+   * @param EmailTemplateInterface $template
+   *
+   * @return void
+   */
+  private function configureSystemActions(FormMapper $mapper, EmailTemplateInterface $template): void
+  {
+    foreach ([ModuleAction::CREATE, ModuleAction::DUPLICATE, ModuleAction::DELETE, self::ACTION_SEND] as $name)
+    {
+      $mapper->removeAction($name);
+    }
+    if (null !== $url = $this->modules->systemUrl(SystemEmailAdmin::ACTION_RESTORE, $template))
+    {
+      $mapper->addAction(new FormAction(SystemEmailAdmin::ACTION_RESTORE, [
+        'url' => $url,
+        'method' => FormAction::METHOD_POST,
+        'picto' => 'austral-picto/corner-rearward',
+        'attr' => ['data-confirm' => 'confirm.restore'],
+      ]));
+    }
+  }
+
+  /**
+   * addLayoutFieldset
+   * The layout around the content written in the back office: tiles (Austral:Tiles) that write a hidden field.
+   *
+   * @param FormMapper                  $mapper
+   * @param EmailTemplateInterface|null $template
+   *
+   * @return void
+   */
+  private function addLayoutFieldset(FormMapper $mapper, ?EmailTemplateInterface $template): void
+  {
+    $class = 'view-element-by-choices element-view-'.EmailTemplateInterface::TYPE_WYSIWYG;
+    $mapper->addFieldset('layout', 'fieldset.layout')->setAttr(['class' => $class])
+      ->add(TemplateField::create('layoutChoice', self::TEMPLATE_LAYOUT, [], ['layouts' => $this->layouts->all(), 'current' => $template?->getLayout()]))
+      ->add(SymfonyField::create('layout', HiddenType::class, [
+        'attr' => ['data-email-source' => 'layout'],
+        'constraints' => [new Choice(choices: array_keys($this->layouts->all()))],
+      ]));
   }
 
   /**
@@ -392,27 +509,57 @@ final class EmailTemplateAdmin extends Admin
   private function addContentFieldset(FormMapper $mapper, ?EmailTemplateInterface $template): void
   {
     $renderer = $this->renderer;
-    $mapper->addFieldset('content', 'fieldset.content')
+    $type = SystemEmailTemplates::typeOf($template);
+    $content = $mapper->addFieldset('content', 'fieldset.content');
+    $subject = TextField::create('entitledEmail', ['required' => true, 'attr' => ['data-email-source' => 'subject']]);
+    $variables = array_map(static fn (string $name): array => ['key' => $name], array_values(array_filter(
+      array_unique([...($template?->getVars() ?? []), ...(null === $type ? array_keys($renderer->getAdminVars()) : [])]),
+      EmailRenderer::isVarName(...),
+    )));
+    $text = static fn (array $constraints): WysiwygField => WysiwygField::create('contentEmail', [
+      'row_attr' => ['class' => 'view-element-by-choices element-view-'.EmailTemplateInterface::TYPE_WYSIWYG],
+      'attr' => ['data-email-source' => 'content'],
+      'constraints' => $constraints,
+      // The variables of the email only: those of the other bundles (website...) are not replaced
+      'wysiwyg_options' => [
+        'tagStyles' => self::TAG_STYLES,
+        'variables' => [] !== $variables ? $variables : false,
+        'buttonLink' => 'url' === $type?->secretVar() ? '%url%' : 'https://',
+      ],
+    ]);
+    if (null !== $type)
+    {
+      $guard = $this->guard;
+      $content->add($subject)->add($text([new Callback(static function (mixed $html, ExecutionContextInterface $context) use ($guard, $type, $template): void {
+        $translate = $template?->getTranslateCurrent();
+        $subject = $translate instanceof EmailTemplateTranslateInterface ? $translate->getEntitledEmail() : null;
+        if (null !== $error = $guard->error($type, $subject, \is_string($html) ? $html : null))
+        {
+          $context->buildViolation($error)->setParameter('{{ variable }}', "%{$type->secretVar()}%")->addViolation();
+        }
+      })]));
+
+      return;
+    }
+    $content
       ->add(SelectField::create('type', [
         'choices.email.type.'.EmailTemplateInterface::TYPE_WYSIWYG => EmailTemplateInterface::TYPE_WYSIWYG,
         'choices.email.type.'.EmailTemplateInterface::TYPE_TEMPLATE => EmailTemplateInterface::TYPE_TEMPLATE,
       ], [
         'required' => true,
         'attr' => [
+          // The rows of the fieldsets "layout" and "content"
+          'data-view-by-choices-parent' => '.fields-container',
           'data-view-by-choices' => json_encode([
             EmailTemplateInterface::TYPE_WYSIWYG => 'element-view-'.EmailTemplateInterface::TYPE_WYSIWYG,
             EmailTemplateInterface::TYPE_TEMPLATE => 'element-view-'.EmailTemplateInterface::TYPE_TEMPLATE,
           ], \JSON_THROW_ON_ERROR),
         ],
       ]))
-      ->add(TextField::create('entitledEmail', ['required' => true]))
-      ->add(WysiwygField::create('contentEmail', [
-        'container_class' => 'view-element-by-choices element-view-'.EmailTemplateInterface::TYPE_WYSIWYG,
-        // No variables of the other bundles (website...): they are not replaced in an email
-        'wysiwyg_options' => ['tagStyles' => self::TAG_STYLES, 'variables' => false],
-      ]))
+      ->add($subject)
+      ->add($text([]))
       ->add(TextField::create('templatePath', [
-        'container_class' => 'view-element-by-choices element-view-'.EmailTemplateInterface::TYPE_TEMPLATE,
+        'row_attr' => ['class' => 'view-element-by-choices element-view-'.EmailTemplateInterface::TYPE_TEMPLATE],
         'helper' => 'email.template_path.helper',
         'constraints' => [
           new Length(max: EmailRenderer::TEMPLATE_PATH_MAX_LENGTH),
@@ -522,7 +669,7 @@ final class EmailTemplateAdmin extends Admin
    */
   private function postedVars(Request $request, EmailTemplateInterface $template): array
   {
-    $known = array_flip(array_merge($template->getVars(), array_keys($this->renderer->getDefaultVars())));
+    $known = array_flip(array_merge($template->getVars(), array_keys($this->renderer->getAdminVars())));
     $vars = [];
     foreach ($request->request->all('vars') as $name => $value)
     {

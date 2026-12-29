@@ -7,6 +7,12 @@ pages:
     emailTemplate:
       singular:                                 Email
       plural:                                   Emails
+    emailSystem:
+      singular:                                 Email système
+      plural:                                   Emails système
+    emailDraft:
+      singular:                                 Brouillon
+      plural:                                   Brouillons
     emailHistory:
       singular:                                 Historique
       plural:                                   Historiques
@@ -50,6 +56,8 @@ fields:
     entitled:                                   Anonymisation
 
 fieldset:
+  layout:                                       Gabarit
+  copies:                                       Copies et adresse de réponse
   emails:                                       Adresses
   content:                                      Contenu
   logs:                                         Journal
@@ -68,18 +76,49 @@ choices:
       template:                                 Template Twig
 
 actions:
+  customize:                                    Personnaliser
+  restore:                                      Revenir à l’original
+  test:                                         M’envoyer un test
   preview:                                      Aperçu
   send-email:                                   Envoyer
   show:                                         Voir
 
 roles:
+  customize:                                    Personnaliser
+  restore:                                      Revenir à l’original
+  test:                                         M’envoyer un test
   preview:                                      Aperçu
   send-email:                                   Envoyer
 
 confirm:
+  restore:                                      'Revenir au texte d’origine ? Votre texte sera supprimé.'
   send-email:                                   Renvoyer cet email ?
 
 email:
+  layout:
+    none:
+      label:                                    Sans gabarit
+      description:                              Votre texte seul
+  system:
+    subtitle:                                   'Envoyés par l’administration pour la sécurité des comptes'
+    mail_disabled:                              'Ces emails ne sont pas envoyés : l’expéditeur « austral_admin.mail.from » n’est pas configuré.'
+    recipient:                                  'Cet email est envoyé à l’utilisateur concerné, par l’expéditeur de l’administration : ses adresses ne se modifient pas.'
+    state:
+      original:                                 Texte d’origine
+      customized:                               Personnalisé
+      disabled:                                 'Désactivé : texte d’origine envoyé'
+    flash:
+      restored:                                 'Le texte d’origine est de nouveau utilisé.'
+      sent:                                     'Le test est envoyé à votre adresse.'
+    descriptions:
+      password-reset:                           Lien pour choisir un nouveau mot de passe
+      login-link:                               Lien pour se connecter sans mot de passe
+      two-factor-code:                          Code de la double authentification par email
+      two-factor-enabled:                       La double authentification vient d’être activée
+      two-factor-changed:                       La méthode de double authentification vient de changer
+      two-factor-disabled:                      La double authentification vient d’être retirée
+      passkey-added:                            Une passkey vient d’être ajoutée au compte
+      passkey-removed:                          Une passkey vient d’être retirée du compte
   status:
     create:                                     Créé
     send:                                       Envoyé
@@ -89,6 +128,7 @@ email:
     sent:                                       L'email est envoyé.
     not_sent:                                   L'email n'est pas envoyé, voir l'historique.
   vars:
+    required:                                   (obligatoire)
     none:                                       Aucune variable.
   send:
     title:                                      Test de l'email

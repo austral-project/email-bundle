@@ -1,0 +1,56 @@
+{#
+ # This file is part of the Austral Email Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # The emails the admin sends by itself (SystemEmailAdmin). Variables: module, mail_enabled (austral_admin.mail.from is set),
+ # emails: name, state (original, customized, disabled), and the URLs of its actions, null when they are not granted or not
+ # possible (preview_url, edit_url, and in POST customize_url, restore_url, test_url).
+ # Override it in templates/bundles/AustralEmailBundle/admin/email-system/email-system.html.twig.
+ #}
+{%- extends '@AustralAdmin/layout.html.twig' -%}
+{%- trans_default_domain 'austral' -%}
+{%- set heading = 'pages.names.emailSystem.plural'|trans -%}
+
+{%- block title -%}{{ heading }} - {{ parent() }}{%- endblock -%}
+
+{%- block content -%}
+  <article class="austral-email-system">
+    <twig:Austral:Headband title="{{ heading }}" subTitle="{{ 'email.system.subtitle'|trans({}, 'austral') }}" picto="{{ module.definition.picto }}"/>
+    <div class="section-theme-secondary">
+      {%- if not mail_enabled -%}
+        <p>{{ 'email.system.mail_disabled'|trans }}</p>
+      {%- endif -%}
+      {%- for email in emails -%}
+        {%- set status = {original: 'neutral', customized: 'success', disabled: 'warning'}[email.state] -%}
+        <twig:Austral:Card title="{{ email.name }}" titleTag="h2" class="austral-email-system-card">
+          <twig:block name="actions">
+            <twig:Austral:Status status="{{ status }}" value="{{ ('email.system.state.' ~ email.state)|trans({}, 'austral') }}"/>
+            {%- if email.preview_url -%}
+              <twig:Austral:Button href="{{ email.preview_url }}" entitled="{{ 'actions.preview'|trans({}, 'austral') }}" theme="ghost" size="sm" isInternal="{{ false }}" target="_blank" rel="noopener">
+                <twig:block name="picto"><twig:Austral:Picto name="austral-picto/eye"/></twig:block>
+              </twig:Austral:Button>
+            {%- endif -%}
+            {%- for action, action_picto in {test: 'send', restore: 'corner-rearward', customize: 'edit'} -%}
+              {%- set url = {test: email.test_url, restore: email.restore_url, customize: email.customize_url}[action] -%}
+              {%- if url -%}
+                <form method="post" action="{{ url }}" class="austral-admin-inline"{% if action == 'restore' %} data-confirm="{{ 'confirm.restore'|trans({}, 'austral') }}" data-confirm-yes="{{ 'confirm.yes'|trans({}, 'austral') }}" data-confirm-no="{{ 'confirm.no'|trans({}, 'austral') }}"{% endif %}>
+                  <input type="hidden" name="_token" value="{{ austral_admin_csrf_token() }}">
+                  <twig:Austral:Button htmlTag="button" type="submit" entitled="{{ ('actions.' ~ action)|trans({}, 'austral') }}" theme="ghost" size="sm">
+                    <twig:block name="picto"><twig:Austral:Picto name="{{ 'austral-picto/' ~ action_picto }}"/></twig:block>
+                  </twig:Austral:Button>
+                </form>
+              {%- endif -%}
+            {%- endfor -%}
+            {%- if email.edit_url -%}
+              <twig:Austral:Button href="{{ email.edit_url }}" entitled="{{ 'actions.edit'|trans({}, 'austral') }}" theme="ghost" size="sm">
+                <twig:block name="picto"><twig:Austral:Picto name="austral-picto/edit"/></twig:block>
+              </twig:Austral:Button>
+            {%- endif -%}
+          </twig:block>
+          <twig:block name="content">{{ ('email.system.descriptions.' ~ email.type.value)|trans({}, 'austral') }}</twig:block>
+        </twig:Austral:Card>
+      {%- endfor -%}
+    </div>
+  </article>
+{%- endblock -%}

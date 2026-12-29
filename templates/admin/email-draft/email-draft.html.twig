@@ -1,0 +1,18 @@
+{#
+ # This file is part of the Austral Email Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Preview of the texts being written in the form of a template (TemplateField "preview" of EmailTemplateAdmin):
+ # assets/components/email-form posts them to draft_url (EmailDraftAdmin) in the iframe, a sandbox without script.
+ # Variables: draft_url (null: no preview), keyname, system (type of an email of the admin), language.
+ #}
+{%- if draft_url -%}
+  {%- set title = 'email.preview.title'|trans({}, 'austral') -%}
+  <div class="field-row field-row-template field-row-preview austral-email-draft" data-email-form="{{ {url: draft_url, token: austral_admin_csrf_token(), keyname: keyname, system: system, language: language}|json_encode }}">
+    <twig:Austral:Title htmlTag="h3" size="xs" value="{{ title|e }}"/>
+    <div class="iframe-container">
+      <iframe name="austral-email-draft" title="{{ title }}" sandbox="" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </div>
+{%- endif -%}

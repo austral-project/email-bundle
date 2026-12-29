@@ -14,11 +14,24 @@ declare(strict_types=1);
 namespace Austral\EmailBundle\Tests\DependencyInjection;
 
 use Austral\AdminBundle\DependencyInjection\AustralAdminExtension;
+use Austral\AdminBundle\Mail\SystemEmailFactory;
+use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
+use Austral\AdminBundle\Security\CsrfGuard;
+use Austral\AdminBundle\Security\ModuleAccess;
+use Austral\DesignBundle\AustralDesignBundle;
+use Austral\DesignBundle\Email\EmailLayouts;
 use Austral\EmailBundle\AustralEmailBundle;
+use Austral\EmailBundle\Bridge\Admin\EmailDraftAdmin;
 use Austral\EmailBundle\Bridge\Admin\EmailHistoryAdmin;
 use Austral\EmailBundle\Bridge\Admin\EmailTemplateAdmin;
 use Austral\EmailBundle\Bridge\Admin\Listener\ConfigurationCheckListener;
+use Austral\EmailBundle\Bridge\Admin\Listener\SystemEmailListener;
+use Austral\EmailBundle\Bridge\Admin\System\SystemEmailGuard;
+use Austral\EmailBundle\Bridge\Admin\System\SystemEmailTemplates;
+use Austral\EmailBundle\Bridge\Admin\SystemEmailAdmin;
+use Austral\EmailBundle\Bridge\Admin\SystemEmailModules;
+use Austral\EmailBundle\Bridge\Design\LayoutEmailVars;
 use Austral\EmailBundle\DependencyInjection\AustralEmailExtension;
 use Austral\EmailBundle\Entity\Interfaces\EmailHistoryInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateInterface;
@@ -36,6 +49,7 @@ use Austral\EmailBundle\Tests\Fixtures\Entity\EmailHistory;
 use Austral\EmailBundle\Tests\Fixtures\Entity\EmailTemplate;
 use Austral\EmailBundle\Tests\Fixtures\Entity\EmailTemplateTranslate;
 use Austral\EmailBundle\Tests\Fixtures\FakeBus;
+use Austral\EmailBundle\Vars\EmailVarsProviderInterface;
 use Austral\ToolsBundle\Services\ServicesStatusChecker;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,6 +63,7 @@ use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Translation\IdentityTranslator;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
@@ -73,6 +88,18 @@ final class ContainerTest extends TestCase
     'mailer' => MailerInterface::class,
     'mailer.transports' => TransportInterface::class,
     ServicesStatusChecker::class => ServicesStatusChecker::class,
+  ];
+
+  /**
+   * Services of admin-bundle and design-bundle given to the bridge, by id.
+   */
+  private const array ADMIN_SERVICES = [
+    SystemEmailFactory::class => SystemEmailFactory::class,
+    ModuleRegistry::class => ModuleRegistry::class,
+    ModuleAccess::class => ModuleAccess::class,
+    CsrfGuard::class => CsrfGuard::class,
+    EmailLayouts::class => EmailLayouts::class,
+    'security.token_storage' => TokenStorage::class,
   ];
 
   /**
@@ -266,6 +293,17 @@ final class ContainerTest extends TestCase
     self::assertSame([['event' => 'austral.admin.configuration_check']], $withAdmin->getDefinition(ConfigurationCheckListener::class)->getTag('kernel.event_listener'));
   }
 
+  public function testTheLayoutsAreGivenOnlyWithDesignBundle(): void
+  {
+    $without = self::loadExtension();
+    self::assertFalse($without->hasDefinition(LayoutEmailVars::class));
+
+    $with = self::loadExtension(withDesign: true);
+    self::assertSame([['priority' => 100]], $with->getDefinition(LayoutEmailVars::class)->getTag(EmailVarsProviderInterface::TAG));
+    self::assertSame(EmailLayouts::class, (string) $with->getDefinition(EmailRenderer::class)->getArgument('$layouts'));
+    self::assertSame('%austral_design.email.default_layout%', $with->getDefinition(EmailTemplateEntityManager::class)->getArgument('$defaultLayout'));
+  }
+
   public function testTheModulesAreAddedToTheAdmin(): void
   {
     $container = new ContainerBuilder();
@@ -337,7 +375,7 @@ final class ContainerTest extends TestCase
     {
       self::assertFileExists(__DIR__.'/../../'.$file);
     }
-    foreach (['email-history', 'email-preview', 'email-send', 'email-vars'] as $component)
+    foreach (['email-draft', 'email-history', 'email-layout', 'email-preview', 'email-recipient', 'email-send', 'email-system', 'email-vars'] as $component)
     {
       self::assertFileExists(__DIR__."/../../templates/admin/{$component}/{$component}.html.twig");
     }
@@ -361,6 +399,12 @@ final class ContainerTest extends TestCase
       $services[] = EmailTemplateAdmin::class;
       $services[] = EmailHistoryAdmin::class;
       $services[] = ConfigurationCheckListener::class;
+      $services[] = SystemEmailGuard::class;
+      $services[] = SystemEmailTemplates::class;
+      $services[] = SystemEmailModules::class;
+      $services[] = SystemEmailAdmin::class;
+      $services[] = EmailDraftAdmin::class;
+      $services[] = SystemEmailListener::class;
     }
 
     return $services;
@@ -371,10 +415,10 @@ final class ContainerTest extends TestCase
    *
    * @param list<array<string, mixed>> $configs
    */
-  private static function loadExtension(array $configs = [], bool $withAdmin = false, bool $withBus = false): ContainerBuilder
+  private static function loadExtension(array $configs = [], bool $withAdmin = false, bool $withBus = false, bool $withDesign = false): ContainerBuilder
   {
     $container = new ContainerBuilder();
-    $container->setParameter('kernel.bundles', $withAdmin ? ['AustralAdminBundle' => self::ADMIN_BUNDLE] : []);
+    $container->setParameter('kernel.bundles', ($withAdmin ? ['AustralAdminBundle' => self::ADMIN_BUNDLE] : []) + ($withDesign ? ['AustralDesignBundle' => AustralDesignBundle::class] : []));
     $container->setParameter('kernel.default_locale', 'fr');
     foreach (self::EXTERNAL_SERVICES as $id => $class)
     {
@@ -390,6 +434,12 @@ final class ContainerTest extends TestCase
       $container->setParameter('austral_admin.languages.content', ['fr', 'en']);
       $container->setDefinition('austral.admin.url_generator', new Definition(AdminUrlGenerator::class)->setSynthetic(true)->setPublic(true));
       $container->setDefinition('translator', new Definition(TranslatorInterface::class)->setSynthetic(true)->setPublic(true));
+      $container->setParameter('austral_design.email.default_layout', 'framed');
+      $container->setParameter('austral_admin.mail.layout', null);
+      foreach (self::ADMIN_SERVICES as $id => $class)
+      {
+        $container->setDefinition($id, new Definition($class)->setSynthetic(true)->setPublic(true));
+      }
     }
 
     new AustralEmailBundle()->build($container);
@@ -432,6 +482,10 @@ final class ContainerTest extends TestCase
     {
       $container->set('austral.admin.url_generator', new AdminUrlGenerator($this->createStub(UrlGeneratorInterface::class)));
       $container->set('translator', new IdentityTranslator());
+      foreach (self::ADMIN_SERVICES as $id => $class)
+      {
+        $container->set($id, new \ReflectionClass($class)->newInstanceWithoutConstructor());
+      }
     }
 
     return $container;

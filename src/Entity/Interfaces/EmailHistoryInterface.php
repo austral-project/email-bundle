@@ -78,6 +78,11 @@ interface EmailHistoryInterface extends EntityInterface
   public const string LANGUAGE_KEY = '@language';
 
   /**
+   * Key of the layout of the email in the JSON column "vars".
+   */
+  public const string LAYOUT_KEY = '@layout';
+
+  /**
    * getEmailTemplateKeyname
    *
    * @return string|null
@@ -352,6 +357,22 @@ interface EmailHistoryInterface extends EntityInterface
    * @return $this
    */
   public function setHtmlRendered(bool $htmlRendered): static;
+
+  /**
+   * getLayout
+   *
+   * @return string|null the layout of the email when it was sent, to show it again
+   */
+  public function getLayout(): ?string;
+
+  /**
+   * setLayout
+   *
+   * @param string|null $layout
+   *
+   * @return $this
+   */
+  public function setLayout(?string $layout): static;
 
   /**
    * getLanguage

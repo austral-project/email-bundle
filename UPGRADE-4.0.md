@@ -33,6 +33,10 @@ The routes `email_iframe_view`, `email_iframe_view_not_anonymize` (`/view/{type}
 
 The XML namespace of the configuration is `https://austral.dev/schema/dic/austral_email` (`https://austral.app/...` in 3.1).
 
+### Layout of the templates
+
+The templates have a new nullable column `layout` (`austral_email_template`): create the migration (`doctrine:migrations:diff`). The existing templates have no layout and are sent as before: choose one in their form, and remove from their content the logo and the footer that the layout gives.
+
 ### Sending an email: `EmailSender::send(TemplateEmail)`
 
 `EmailSenderEvent` (`austral.event.email_sender.send`) and its subscriber are removed, and `EmailSender` has no state anymore (`setLanguage()`, `initEmailTemplateByKeymane()`, `setObject()`, `addVars()`, `addAttachementFiles()`, `execute()`, `send()` of 3.1 are removed). Build one `TemplateEmail` by email and give it to `EmailSender::send()` (inject `Austral\EmailBundle\Services\EmailSender`, or the public alias `austral.email.sender`):

@@ -400,7 +400,8 @@ final class EmailSender
         ->setEmailReplyTo($content->replyTo)
         ->setEntitledEmail($content->subject)
         ->setContentEmail($content->html)
-        ->setHtmlRendered($content->htmlRendered);
+        ->setHtmlRendered($content->htmlRendered)
+        ->setLayout($content->layout);
       $history->addLog(EmailHistoryInterface::STATUS_CREATE);
     }
     catch (\Throwable $exception)

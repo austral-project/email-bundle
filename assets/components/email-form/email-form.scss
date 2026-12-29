@@ -1,0 +1,58 @@
+/*!
+ * This file is part of the Austral Email Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+@use "@austral/design/styles/mixin/flex" as flex;
+
+// The form of a template: the tiles of the layouts, in the width of the form (four by row)
+.field-row-layout .tiles-area {
+  --tiles-width: calc((100% - (var(--tiles-gap) * 3)) / 4);
+}
+
+// The column on the right is wider than the one of the other forms, for the preview
+form.austral-admin-form:has(.austral-email-draft) {
+  --austral-admin-aside-width: clamp(38rem, 32vw, 56rem);
+}
+
+// The preview, in the column on the right
+.austral-email-draft {
+  @include flex.display();
+  @include flex.direction(column);
+  gap: var(--margin-xs);
+  .iframe-container {
+    --iframe-padding: 0;
+    overflow: hidden;
+    height: 62rem;
+  }
+  // The column is narrower than an email: the email is shown reduced
+  iframe {
+    width: 125%;
+    height: 125%;
+    transform: scale(.8);
+    transform-origin: 0 0;
+  }
+}
+
+// The variables of the template
+.austral-email-vars {
+  @include flex.display();
+  @include flex.wrap(wrap);
+  gap: var(--margin-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.austral-email-preview .iframe-container {
+  --iframe-padding: 0;
+  height: 80rem;
+}
+
+// The system emails: a card by email
+.austral-email-system-card + .austral-email-system-card {
+  margin-top: var(--margin-sm);
+}

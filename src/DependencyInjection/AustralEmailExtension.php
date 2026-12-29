@@ -14,15 +14,19 @@ declare(strict_types=1);
 namespace Austral\EmailBundle\DependencyInjection;
 
 use Austral\AdminBundle\DependencyInjection\AdminModulesPrepender;
+use Austral\DesignBundle\Email\EmailLayouts;
 use Austral\EmailBundle\Entity\Interfaces\EmailHistoryInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateTranslateInterface;
+use Austral\EmailBundle\EntityManager\EmailTemplateEntityManager;
+use Austral\EmailBundle\Services\EmailRenderer;
 use Austral\EmailBundle\Vars\EmailVarsProviderInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * Austral Email Extension.
@@ -90,6 +94,12 @@ class AustralEmailExtension extends Extension implements PrependExtensionInterfa
     $loader->load('services.yaml');
     // The variables of every email given by the application, read when the email is sent
     $container->registerForAutoconfiguration(EmailVarsProviderInterface::class)->addTag(EmailVarsProviderInterface::TAG);
+    if ($this->isBundleEnabled($container, 'AustralDesignBundle'))
+    {
+      $loader->load('bridge/design.yaml');
+      $container->getDefinition(EmailRenderer::class)->setArgument('$layouts', new Reference(EmailLayouts::class));
+      $container->getDefinition(EmailTemplateEntityManager::class)->setArgument('$defaultLayout', '%austral_design.email.default_layout%');
+    }
     if ($this->isBundleEnabled($container, 'AustralAdminBundle'))
     {
       $loader->load('bridge/admin.yaml');

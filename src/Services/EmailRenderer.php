@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Austral\EmailBundle\Services;
 
 use Austral\Contracts\Entity\EntityInterface;
+use Austral\DesignBundle\Email\EmailBrand;
+use Austral\DesignBundle\Email\EmailLayouts;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateTranslateInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailVarsInterface;
@@ -68,6 +70,12 @@ final class EmailRenderer
   public const int TEMPLATE_PATH_MAX_LENGTH = 255;
 
   /**
+   * Prefix of the variables of the layouts, given by Bridge\Design\LayoutEmailVars: the brand of the site, read when the
+   * email is sent. Not shown in the back office.
+   */
+  public const string LAYOUT_VARS_PREFIX = 'layout.';
+
+  /**
    * An address in a text (the messages of errors of an anonymized history).
    */
   private const string ADDRESS_PATTERN = '/[^\s<>()"\',;:@]+@[^\s<>()"\',;:@]+/u';
@@ -80,6 +88,7 @@ final class EmailRenderer
    * @param array<string, mixed>                 $defaultVars   austral_email.defaults.vars
    * @param list<string>                         $templatePaths austral_email.template_paths: prefixes allowed for the Twig templates
    * @param iterable<EmailVarsProviderInterface> $varsProviders Services tagged "austral_email.vars_provider"
+   * @param EmailLayouts|null                    $layouts       null without design-bundle: no layout
    */
   public function __construct(
     private readonly Environment $twig,
@@ -87,6 +96,7 @@ final class EmailRenderer
     private readonly array $defaultVars = [],
     private readonly array $templatePaths = [],
     private readonly iterable $varsProviders = [],
+    private readonly ?EmailLayouts $layouts = null,
   ) {
   }
 
@@ -167,12 +177,15 @@ final class EmailRenderer
       $translate->getEntitledEmail(),
       $html,
       $htmlRendered,
+      EmailTemplateInterface::TYPE_TEMPLATE !== $template->getType() ? $template->getLayout() : null,
+      $template->getLanguageCurrent(),
     );
   }
 
   /**
    * render
-   * The texts with their variables replaced (once), then the HTML given to the listeners of EmailRenderedEvent.
+   * The texts with their variables replaced (once), the HTML put in its layout, then given to the listeners of
+   * EmailRenderedEvent.
    *
    * @param EmailContent   $content
    * @param EmailVars|null $vars      added to the default variables
@@ -189,7 +202,12 @@ final class EmailRenderer
     $address = fn (?string $value): ?string => null !== ($value = $this->replace($value, $text, $preview)) && $anonymize ? self::anonymizeAddress($value) : $value;
     $addresses = static fn (array $values): array => array_values(array_filter(array_map($address, $values), static fn (?string $value): bool => null !== $value && '' !== trim($value)));
 
+    $subject = $this->replace($content->subject, $text, $preview);
     $html = $content->htmlRendered ? $content->html : $this->replace($content->html, $text, $preview, $vars->htmlVars);
+    if (null !== $html && null !== $content->layout && null !== $this->layouts)
+    {
+      $html = $this->layouts->render($content->layout, $html, (string) $subject, $this->brand($text), $content->language);
+    }
     if (null !== $html)
     {
       $event = new EmailRenderedEvent($html, $keyname, $this->withDefaults($vars->vars), $preview);
@@ -203,10 +221,21 @@ final class EmailRenderer
       $addresses($content->cc),
       $addresses($content->bcc),
       $address($content->replyTo),
-      $this->replace($content->subject, $text, $preview),
+      $subject,
       $html,
       true,
     );
+  }
+
+  /**
+   * getAdminVars
+   * The default variables shown in the back office: without those of the layouts.
+   *
+   * @return array<string, string>
+   */
+  public function getAdminVars(): array
+  {
+    return array_filter($this->getDefaultVars(), static fn (string $name): bool => !str_starts_with($name, self::LAYOUT_VARS_PREFIX), \ARRAY_FILTER_USE_KEY);
   }
 
   /**
@@ -385,6 +414,20 @@ final class EmailRenderer
     }
 
     return strtr($text, $masks);
+  }
+
+  /**
+   * brand
+   *
+   * @param array<string, string> $vars
+   *
+   * @return EmailBrand
+   */
+  private function brand(array $vars): EmailBrand
+  {
+    $value = static fn (string $name): ?string => ($vars[self::LAYOUT_VARS_PREFIX.$name] ?? '') ?: null;
+
+    return new EmailBrand($value('name'), $value('logo'), $value('logo_alt'), $value('url'));
   }
 
   /**

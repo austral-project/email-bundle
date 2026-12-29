@@ -194,7 +194,7 @@ final class AdminKernel extends Kernel
       ]);
       $container->loadFromExtension('austral_email', [
         'async' => false,
-        'history' => ['anonymize' => false],
+        'history' => ['anonymize' => 'mail' === $this->environment],
         'defaults' => ['from' => 'no-reply@austral.dev', 'vars' => ['site' => 'Austral']],
         'entities' => ['template' => EmailTemplate::class, 'template_translate' => EmailTemplateTranslate::class, 'history' => EmailHistory::class],
       ]);
@@ -228,6 +228,7 @@ final class AdminKernel extends Kernel
       $container->loadFromExtension('twig_component', ['anonymous_template_directory' => 'components/']);
       // The build of the admin (austral_admin_styles(), austral_admin_scripts()): an entrypoints.json of test
       $container->loadFromExtension('austral_admin', ['build' => __DIR__.'/build/entrypoints.json']
+        + ('mail' === $this->environment ? ['mail' => ['from' => 'admin@austral.dev']] : [])
         + ('languages' === $this->environment ? ['languages' => ['content' => ['fr', 'en']]] : []));
 
       // The example values of the preview of a template, given by the application

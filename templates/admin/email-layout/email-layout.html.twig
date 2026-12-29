@@ -1,0 +1,28 @@
+{#
+ # This file is part of the Austral Email Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Choice of the layout of an email (TemplateField "layoutChoice" of EmailTemplateAdmin): a tile by layout, and one without
+ # layout. assets/components/email-form writes the value of the tile in the hidden field "layout".
+ # Variables: layouts (EmailLayout by name), current (null: no layout), form, austral.
+ #}
+{%- set tiles = [] -%}
+{%- for name, layout in layouts -%}
+  {%- set tiles = tiles|merge([{
+    entitled: layout.label|trans({}, 'austral'),
+    text: layout.description ? layout.description|trans({}, 'austral') : null,
+    image: layout.image ? asset(layout.image) : null,
+    picto: 'austral-picto/layout',
+    attributes: {'data-email-layout': name, 'aria-pressed': current == name ? 'true' : 'false'}
+  }]) -%}
+{%- endfor -%}
+{%- set tiles = tiles|merge([{
+  entitled: 'email.layout.none.label'|trans({}, 'austral'),
+  text: 'email.layout.none.description'|trans({}, 'austral'),
+  picto: 'austral-picto/file',
+  attributes: {'data-email-layout': '', 'aria-pressed': current ? 'false' : 'true'}
+}]) -%}
+<li class="field-row field-row-template field-row-layout">
+  <twig:Austral:Tiles htmlTag="button" size="sm" theme="outline" tiles="{{ tiles }}" data-email-layouts=""/>
+</li>

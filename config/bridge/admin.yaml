@@ -9,6 +9,10 @@ services:
       $urls:                  '@austral.admin.url_generator'
       $dispatcher:            '@event_dispatcher'
       $translator:            '@translator'
+      $emails:                '@Austral\AdminBundle\Mail\SystemEmailFactory'
+      $guard:                 '@Austral\EmailBundle\Bridge\Admin\System\SystemEmailGuard'
+      $modules:               '@Austral\EmailBundle\Bridge\Admin\SystemEmailModules'
+      $layouts:               '@Austral\DesignBundle\Email\EmailLayouts'
       $languages:             '%austral_admin.languages.content%'
     tags:
       - { name: austral.admin }
@@ -21,6 +25,57 @@ services:
       $urls:                  '@austral.admin.url_generator'
     tags:
       - { name: austral.admin }
+
+  ##### Emails of the admin (password reset, login link, two-factor code...): customized content, history
+  Austral\EmailBundle\Bridge\Admin\System\SystemEmailGuard: ~
+  Austral\EmailBundle\Bridge\Admin\System\SystemEmailTemplates:
+    arguments:
+      $templates:             '@Austral\EmailBundle\EntityManager\EmailTemplateEntityManager'
+      $emails:                '@Austral\AdminBundle\Mail\SystemEmailFactory'
+      $languages:             '%austral_admin.languages.content%'
+      $defaultLanguage:       '%kernel.default_locale%'
+      $defaultLayout:         '%austral_design.email.default_layout%'
+      $mailLayout:            '%austral_admin.mail.layout%'
+  Austral\EmailBundle\Bridge\Admin\SystemEmailModules:
+    arguments:
+      $registry:              '@Austral\AdminBundle\Module\ModuleRegistry'
+      $access:                '@Austral\AdminBundle\Security\ModuleAccess'
+      $urls:                  '@austral.admin.url_generator'
+  Austral\EmailBundle\Bridge\Admin\SystemEmailAdmin:
+    arguments:
+      $systemTemplates:       '@Austral\EmailBundle\Bridge\Admin\System\SystemEmailTemplates'
+      $emails:                '@Austral\AdminBundle\Mail\SystemEmailFactory'
+      $renderer:              '@Austral\EmailBundle\Services\EmailRenderer'
+      $modules:               '@Austral\EmailBundle\Bridge\Admin\SystemEmailModules'
+      $urls:                  '@austral.admin.url_generator'
+      $csrf:                  '@Austral\AdminBundle\Security\CsrfGuard'
+      $tokenStorage:          '@security.token_storage'
+      $mailer:                '@?Austral\AdminBundle\Mail\SystemMailer'
+    tags:
+      - { name: austral.admin }
+  Austral\EmailBundle\Bridge\Admin\EmailDraftAdmin:
+    arguments:
+      $renderer:              '@Austral\EmailBundle\Services\EmailRenderer'
+      $templates:             '@Austral\EmailBundle\EntityManager\EmailTemplateEntityManager'
+      $emails:                '@Austral\AdminBundle\Mail\SystemEmailFactory'
+      $csrf:                  '@Austral\AdminBundle\Security\CsrfGuard'
+      $dispatcher:            '@event_dispatcher'
+    tags:
+      - { name: austral.admin }
+  Austral\EmailBundle\Bridge\Admin\Listener\SystemEmailListener:
+    arguments:
+      $systemTemplates:       '@Austral\EmailBundle\Bridge\Admin\System\SystemEmailTemplates'
+      $guard:                 '@Austral\EmailBundle\Bridge\Admin\System\SystemEmailGuard'
+      $renderer:              '@Austral\EmailBundle\Services\EmailRenderer'
+      $histories:             '@Austral\EmailBundle\EntityManager\EmailHistoryEntityManager'
+      $defaultLanguage:       '%kernel.default_locale%'
+      $historyEnabled:        '%austral_email.history.enabled%'
+      $historyAnonymize:      '%austral_email.history.anonymize%'
+      $logger:                '@?logger'
+    tags:
+      - { name: kernel.event_listener, event: 'austral.admin.system_email.render', method: onRender }
+      - { name: kernel.event_listener, event: 'austral.admin.system_email.sent', method: onSent }
+      - { name: kernel.event_listener, event: 'austral.admin.system_email.failed', method: onFailed }
 
   Austral\EmailBundle\Bridge\Admin\Listener\ConfigurationCheckListener:
     arguments:

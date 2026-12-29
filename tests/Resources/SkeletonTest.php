@@ -58,7 +58,7 @@ final class SkeletonTest extends TestCase
     $kit = new EmailKit();
     $connection = $kit->doctrine->getConnection();
 
-    self::assertSame(['created', 'id', 'is_enabled', 'keyname', 'name', 'type', 'updated', 'vars'], $this->columns($connection, 'austral_email_template'));
+    self::assertSame(['created', 'id', 'is_enabled', 'keyname', 'layout', 'name', 'type', 'updated', 'vars'], $this->columns($connection, 'austral_email_template'));
     self::assertSame(['contentEmail', 'created', 'email_from', 'email_reply_to', 'emails_to', 'emails_to_cc', 'emails_to_cci', 'entitled_email', 'has_template', 'id', 'is_referent', 'language', 'master_id', 'template_path', 'updated'], $this->columns($connection, 'austral_email_template_translate'));
     self::assertSame(['anonymise', 'contentEmail', 'created', 'email_from', 'email_reply_to', 'email_template_keyname', 'emails_to', 'emails_to_cc', 'emails_to_cci', 'entitled_email', 'id', 'logs', 'object_classname', 'object_id', 'status', 'updated', 'vars'], $this->columns($connection, 'austral_email_history'));
 

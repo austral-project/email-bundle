@@ -39,7 +39,7 @@ abstract class EmailHistory extends Entity implements EmailHistoryInterface
   /**
    * Keys of the column "vars" that are not variables.
    */
-  private const array RESERVED_KEYS = [self::HTML_VARS_KEY, self::SECRET_VARS_KEY, self::HTML_RENDERED_KEY, self::LANGUAGE_KEY];
+  private const array RESERVED_KEYS = [self::HTML_VARS_KEY, self::SECRET_VARS_KEY, self::HTML_RENDERED_KEY, self::LANGUAGE_KEY, self::LAYOUT_KEY];
 
   /**
    * @var string
@@ -491,6 +491,24 @@ abstract class EmailHistory extends Entity implements EmailHistoryInterface
   public function setHtmlRendered(bool $htmlRendered): static
   {
     return $this->setReserved(self::HTML_RENDERED_KEY, $htmlRendered ?: null);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function getLayout(): ?string
+  {
+    $layout = $this->vars[self::LAYOUT_KEY] ?? null;
+
+    return \is_string($layout) && '' !== $layout ? $layout : null;
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  public function setLayout(?string $layout): static
+  {
+    return $this->setReserved(self::LAYOUT_KEY, $layout);
   }
 
   /**

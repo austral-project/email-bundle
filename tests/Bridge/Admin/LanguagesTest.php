@@ -33,9 +33,9 @@ final class LanguagesTest extends AdminWebTestCase
 
     $crawler = $this->client->request('GET', self::TEMPLATES."/{$id}/edit/fr");
     self::assertResponseIsSuccessful();
-    $previewUrl = (string) $crawler->filter('iframe')->attr('src');
+    self::assertStringContainsString('"language":"fr"', (string) $crawler->filter('[data-email-form]')->attr('data-email-form'));
+    $previewUrl = (string) $crawler->filter('a.austral-admin-preview')->attr('href');
     self::assertSame(self::TEMPLATES."/{$id}/preview?language=fr", $previewUrl);
-    self::assertCount(1, $crawler->filter("a.austral-admin-preview[href=\"{$previewUrl}\"]"));
     $sendUrl = (string) $crawler->filter('a.austral-admin-send-email')->attr('href');
 
     $this->client->request('GET', $previewUrl);
