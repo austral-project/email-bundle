@@ -88,6 +88,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- System emails: the buttons of the cards have their own id, the same one was repeated for each email (RGAA 8.2).
 - Form of a template: the label and the helper of the content or of the Twig template that is not used are hidden with their field
 - Translations `roles.preview` and `roles.send-email` (en, fr), missing in the permissions of a group.
 - Translation `roles.restore`: the same text as in trash-bundle ("Restore"), the two bundles share this key in the permissions of a group.

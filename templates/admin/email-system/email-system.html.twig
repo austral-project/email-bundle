@@ -22,6 +22,7 @@
         <p>{{ 'email.system.mail_disabled'|trans }}</p>
       {%- endif -%}
       {%- for email in emails -%}
+        {%- set email_index = loop.index -%}
         {%- set status = {original: 'neutral', customized: 'success', disabled: 'warning'}[email.state] -%}
         <twig:Austral:Card title="{{ email.name }}" titleTag="h2" class="austral-email-system-card">
           <twig:block name="actions">
@@ -36,7 +37,7 @@
               {%- if url -%}
                 <form method="post" action="{{ url }}" class="austral-admin-inline"{% if action == 'restore' %} data-confirm="{{ 'confirm.restore'|trans({}, 'austral') }}" data-confirm-yes="{{ 'confirm.yes'|trans({}, 'austral') }}" data-confirm-no="{{ 'confirm.no'|trans({}, 'austral') }}"{% endif %}>
                   <input type="hidden" name="_token" value="{{ austral_admin_csrf_token() }}">
-                  <twig:Austral:Button htmlTag="button" type="submit" entitled="{{ ('actions.' ~ action)|trans({}, 'austral') }}" theme="ghost" size="sm">
+                  <twig:Austral:Button id="austral-email-system-{{ action }}-{{ email_index }}" htmlTag="button" type="submit" entitled="{{ ('actions.' ~ action)|trans({}, 'austral') }}" theme="ghost" size="sm">
                     <twig:block name="picto"><twig:Austral:Picto name="{{ 'austral-picto/' ~ action_picto }}"/></twig:block>
                   </twig:Austral:Button>
                 </form>

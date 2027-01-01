@@ -75,6 +75,15 @@ final class SystemEmailTest extends AdminWebTestCase
    *
    * @return void
    */
+  public function testEachButtonHasItsOwnId(): void
+  {
+    $this->login('root');
+    $ids = $this->client->request('GET', self::SYSTEM)->filter('main form button')->each(static fn ($button): string => (string) $button->attr('id'));
+
+    self::assertGreaterThan(1, \count($ids));
+    self::assertSame(array_values(array_unique($ids)), $ids);
+  }
+
   public function testTheCustomizedContentIsSent(): void
   {
     self::assertStringContainsString('This button logs you in', $this->sendLink()->getHtmlBody());
